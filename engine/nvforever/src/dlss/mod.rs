@@ -1069,7 +1069,9 @@ pub fn render_plugin(benchmarking: bool) -> bevy::render::RenderPlugin {
     // open by the exterior prepass when its draw list is still being built.
     let disabled_features = benchmarking.then_some(wgpu::Features::PIPELINE_STATISTICS_QUERY);
     bevy::render::RenderPlugin {
-        render_creation: bevy::render::settings::WgpuSettings { adapter_name, memory_hints, disabled_features, ..default() }.into(),
+        // The Android fork's validation crash test adds VALIDATION and DEBUG here, and
+        // nothing at all with the switch off (odin/vulkan_validation.rs).
+        render_creation: bevy::render::settings::WgpuSettings { adapter_name, memory_hints, disabled_features, instance_flags: crate::odin::vulkan_validation::instance_flags(default()), ..default() }.into(),
         ..default()
     }
 }
