@@ -67,6 +67,12 @@ pub struct MenuKeyHold {
 }
 
 impl MenuKeyHold {
+    /// Seconds the key has been held from a press made in play, if it still is (the fork's
+    /// live glance measures its own moment off this, `crate::wrist_arm::owns_menu_hold`).
+    pub fn seconds(&self) -> Option<f32> {
+        self.held
+    }
+
     /// One frame of the key: `down` and `pressed_now` as the input says, `dt` seconds since
     /// the last frame, `playing` whether the game is in play (no menu, conversation or
     /// loading screen).
@@ -117,7 +123,7 @@ impl Plugin for FlashlightPlugin {
     }
 }
 
-pub(crate) fn menu_key(
+pub fn menu_key(
     input: ControlInput,
     time: Res<Time<Real>>,
     state: Res<State<PlayState>>,
@@ -125,6 +131,7 @@ pub(crate) fn menu_key(
     mut light: ResMut<Flashlight>,
     mut inventory: MessageWriter<OpenInventory>,
     tweaks: Option<Res<crate::tweaks::TweakSettings>>,
+    wrist: Option<Res<crate::wrist_arm::WristLive>>,
 ) {
     // The player's Night Vision Toggle tweak: with a night-vision scope up, the light's
     // key switches its night vision instead [design: docs/design/tweaks.md].
@@ -137,9 +144,14 @@ pub(crate) fn menu_key(
         None => light.toggle(),
     };
     let playing = *state.get() == PlayState::Playing;
-    let light_on_hold = !input.bindings.split_moved(Control::ToggleLight);
+    // The fork's live glance has this key's hold while it is on with no key of its own, so
+    // the hold switches no light and the release opens nothing (`crate::wrist_arm`); a tap
+    // shorter than its moment is untouched.
+    let glanced = crate::wrist_arm::owns_menu_hold(&input, wrist.as_deref(), &hold);
+    let light_on_hold = !input.bindings.split_moved(Control::ToggleLight) && !glanced;
     match hold.step_with(input.pressed(Control::MenuMode), input.just_pressed(Control::MenuMode), time.delta_secs(), playing, light_on_hold) {
         KeyOutcome::Nothing => {}
+        KeyOutcome::OpenInventory if glanced => {}
         KeyOutcome::OpenInventory => {
             inventory.write(OpenInventory);
         }
