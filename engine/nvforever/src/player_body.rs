@@ -130,6 +130,40 @@ const PIPBOY_BLEND: f32 = 8.0 / 30.0;
 /// `Fallout.ini` the same].
 pub const PIPBOY_FOV: f32 = 47.0;
 
+/// The field of view the arm is drawn with for the live wrist map's glance
+/// (`crate::odin::wrist_screen`), degrees as [`PIPBOY_FOV`] counts them. The menus' 47 fills the
+/// picture with the device, which is what a menu wants; a glance keeps the road ahead in
+/// view, so the whole Pip-Boy sits in the lower left instead. The lens draws the rig
+/// across the view about the eye, so a narrow arms view throws what is off the eye's axis
+/// off the picture as well: at the menus' 47 the hand fills the screen and the device is
+/// past the left edge, at 85 the device is still cut by it, at 110 it is whole and the
+/// road ahead stays clear [design: fitted on the desktop against the vanilla Pip-Boy 3000
+/// at Goodsprings, 2026-11-21, spikes/001-live-wrist-world].
+const WRIST_FOV: f32 = 110.0;
+
+/// How far below the eye the glance holds the arm, game units: a menu puts the device in
+/// the middle of the view, a glance keeps it under the road ahead [design: fitted on the
+/// desktop at Goodsprings, 2026-11-21, spikes/001-live-wrist-world]. `NVF_WRIST_DROP`
+/// overrides it while it is being fitted.
+const WRIST_DROP: f32 = 3.0;
+
+fn wrist_drop() -> f32 {
+    std::env::var("NVF_WRIST_DROP").ok().and_then(|v| v.parse().ok()).filter(|v: &f32| v.is_finite()).unwrap_or(WRIST_DROP)
+}
+
+/// How far left of the eye the glance holds the arm, game units, at the Glance position
+/// row's Lower left (`nvf_play::wrist_arm::Position`, the default): the owner's first
+/// Odin photo had the device in the middle right of a 16:9 picture, over the way ahead,
+/// where the reference framing keeps it low on the left with the world clear beside it
+/// [design: the owner, 2026-11-21]. Centre is 0. `NVF_WRIST_SIDE` overrides it while it
+/// is being fitted. Fitted on the desktop at Goodsprings, 1920 × 1080: at 26 the device
+/// ran off the left edge, at 14 it sits whole in the lower left with the road ahead clear.
+const WRIST_SIDE: f32 = 14.0;
+
+fn wrist_side() -> f32 {
+    std::env::var("NVF_WRIST_SIDE").ok().and_then(|v| v.parse().ok()).filter(|v: &f32| v.is_finite()).unwrap_or(WRIST_SIDE)
+}
+
 /// The field of view the first-person arms and weapon are drawn with otherwise, degrees
 /// as [`PIPBOY_FOV`] [documented: `Fallout_default.ini` `fDefault1stPersonFOV=55`,
 /// docs/design/layer3.md; hypothesis: that it is the view of the arms' own camera, so
@@ -3647,19 +3681,54 @@ fn keep_sights_facing(a: &mut Animator, spine: usize) -> f32 {
 /// Draw the first-person rig `k` times as big across the view about the eye (along the
 /// view it keeps its depth): what a view of a narrower field of view gives, without a
 /// second camera [design]. The rig's root keeps the place [`pose_rig`] gave it, under
-/// the lens nodes: the outer node stands at the eye looking along `forward`, the inner
-/// one scales across that look.
+/// the lens nodes: the outer node stands at the eye looking along the view, the inner
+/// one scales across that look, shifted by `shift`/`ahead` and turned by `turn` (the
+/// live Pip-Boy following the player's gaze).
+///
+/// `drop` and `side` move where the rig *appears*: moving the lens node by `d` across the
+/// view leaves the rig `(1 − k) · d` from where it was, so with the glance's wider arms
+/// view (`k` under 1) a drop puts the device lower in the picture and a positive `side`
+/// further right. The fork's wrist glance alone uses them (`wrist_drop`, `wrist_side`);
+/// the menus' raise and ordinary play pass 0 and are untouched.
+///
+/// `view` is the view's own frame ([`view_frame`]), not any rotation that merely points
+/// along it: see [`lens_at`] for why the difference is the glance's whole drift.
 #[allow(clippy::too_many_arguments)]
-fn place_lens(rig: &Rig, eye: Vec3, forward: Vec3, k: f32, shift: Vec2, ahead: f32, turn: Quat, transforms: &mut Query<&mut Transform>) {
+fn place_lens(rig: &Rig, eye: Vec3, view: Quat, k: f32, shift: Vec2, ahead: f32, turn: Quat, drop: f32, side: f32, transforms: &mut Query<&mut Transform>) {
     let Some([outer, inner]) = rig.lens else { return };
     let Ok(root) = transforms.get(rig.root).copied() else { return };
-    let at = Transform { translation: eye, rotation: Quat::from_rotation_arc(Vec3::Y, forward.normalize_or(Vec3::Y)), scale: Vec3::ONE };
+    let at = Transform { translation: lens_at(eye, view, drop, side), rotation: view, scale: Vec3::ONE };
     let local = Transform::from_matrix(at.to_matrix().inverse() * root.to_matrix());
     for (e, t) in [(outer, at), (inner, Transform { translation: Vec3::new(shift.x, ahead, shift.y), rotation: turn, scale: Vec3::new(k, 1.0, k) }), (rig.root, local)] {
         if let Ok(mut m) = transforms.get_mut(e) {
             *m = t;
         }
     }
+}
+
+/// The view's own frame in the rig's space (game axes: x east, y north, z up), looking
+/// along its +Y with +Z up, the heading turned about the world's up, then the pitch:
+/// exactly the frame the camera is given (`nvf_play::space::look_rotation`, the same two
+/// angles in Bevy's axes), so the arms' frame and the view's are one thing.
+pub fn view_frame(heading: f32, pitch: f32) -> Quat {
+    Quat::from_rotation_z(-heading) * Quat::from_rotation_x(pitch)
+}
+
+/// Where the lens node stands: at the eye, moved down the world by `drop` and along the
+/// view's own right by `side` ([`place_lens`]).
+///
+/// The frame must be the view's own. The arms were placed in the shortest turn from +Y to
+/// the look direction (`Quat::from_rotation_arc`) until 2026-11-22, which points the same
+/// way but rolls about the look by an angle that grows with the heading and the pitch, and
+/// which has no answer at all when the view faces −Y (an arbitrary perpendicular axis is
+/// chosen there). The scale across the view cannot tell ([`place_lens`]'s `diag(k, 1, k)`
+/// is the same at any roll about +Y) and `drop` is along the world's up, so ordinary play
+/// and the menus' raise never showed it; the glance's `side`, the one offset in the frame's
+/// own axes, rode the roll: turning a full circle swung the device round the picture and
+/// snapped it as the view passed south [observed: the owner's Odin clip of build map.14,
+/// where the Pip-Boy drifts across the glass through a 360 and leaves the frame].
+fn lens_at(eye: Vec3, view: Quat, drop: f32, side: f32) -> Vec3 {
+    eye - Vec3::Z * drop + view * Vec3::X * side
 }
 
 /// Pose the third-person rig with a furniture clip alone and place it at `root`
@@ -4123,7 +4192,7 @@ fn drive_body(
     mut transforms: Query<&mut Transform>,
     mut visibility: Query<&mut Visibility>,
     mut anim: ResMut<WeaponAnim>,
-    (furniture, mut idles, mut seat, (pip, glance, mut check, glance_face), cams, first_fov, limbs, (death, knock), (zoom, combat, mut true_sights, scope, mut lens3d, lens_sway), (ahead, mut lunge, s1st, vats, inertia, mut blows, photo)): (
+    (furniture, mut idles, mut seat, (pip, glance, mut check, glance_face), cams, first_fov, limbs, (death, knock), (zoom, combat, mut true_sights, scope, mut lens3d, lens_sway), (ahead, mut lunge, s1st, vats, inertia, mut blows, photo, wrist)): (
         Res<crate::furniture::BodyOverride>,
         ResMut<PlayerIdles>,
         ResMut<nvf_play::furniture::PlayerSeat>,
@@ -4133,7 +4202,10 @@ fn drive_body(
         Option<Res<nvf_play::combat::PlayerLimbs>>,
         (Res<crate::death_cam::DeathCam>, Res<crate::player_knockdown::PlayerKnockdown>),
         (Option<Res<nvf_play::aim_zoom::AimZoom>>, Option<Res<nvf_play::combat::Combat>>, Option<ResMut<nvf_play::aim_zoom::TrueSights>>, Option<Res<nvf_play::aim_zoom::Scope>>, Option<ResMut<nvf_play::aim_zoom::Scope3d>>, Option<Res<nvf_play::aim_zoom::LensSway>>),
-        (Res<crate::weapon_lower::Ahead>, ResMut<nvf_play::player::Lunge>, Option<Res<nvf_play::console::ShowFirstPerson>>, Option<Res<nvf_play::vats_mode::VatsMode>>, Option<Res<nvf_play::inertia::MovementInertia>>, Option<ResMut<PlayerBlows>>, Option<Res<nvf_play::photo_mode::PhotoMode>>),
+        // `wrist`: the live wrist World Map asks for the same first-person hold, without
+        // the menus (nvf-play `wrist_arm`, `crate::odin::wrist_screen`); `None` unless the
+        // player opted in. In this tuple because a system takes at most 16 parameters.
+        (Res<crate::weapon_lower::Ahead>, ResMut<nvf_play::player::Lunge>, Option<Res<nvf_play::console::ShowFirstPerson>>, Option<Res<nvf_play::vats_mode::VatsMode>>, Option<Res<nvf_play::inertia::MovementInertia>>, Option<ResMut<PlayerBlows>>, Option<Res<nvf_play::photo_mode::PhotoMode>>, Option<Res<nvf_play::wrist_arm::WristLive>>),
     ),
     (mut driven, parents, mut toddler): (ResMut<nvf_play::player::ViewDriven>, Query<&ChildOf>, Option<ResMut<nvf_play::player::PlayerToddler>>),
 ) {
@@ -4594,7 +4666,20 @@ fn drive_body(
     }
     // The arm comes up for the full Pip-Boy (its clip on the arm) and for the glance
     // (`glance::arm_clip`), not while the Pip-Boy warms up hidden.
-    let pipboy = nvf_play::pipboy::glance::arm_clip(&pip, &glance).filter(|_| pip.warming.is_none());
+    let menus_arm = nvf_play::pipboy::glance::arm_clip(&pip, &glance).filter(|_| pip.warming.is_none());
+    // Failing both, the fork's live wrist map asks for the same hold on the same rig, and
+    // nothing of the menus' state (nvf-play `wrist_arm`). The live view's own rules keep it
+    // off whenever the menus, a weapon, a conversation or V.A.T.S. could want the arm, so
+    // the two can never ask at once.
+    let pipboy = menus_arm.or_else(|| wrist.as_deref().and_then(|w| w.arm_clip_time()));
+    // How far the fork's own raise has the device up, 0 to 1 (0 where the menus or
+    // upstream's glance hold the arm). It holds the arm rigidly to the view, so the sway is
+    // faded out with it (`view_sway::faded`) and the device sits where the view puts it
+    // (`lens_at`) [design: the owner's Odin feedback on map.14, 2026-11-22].
+    let wrist_up = match (menus_arm, pipboy) {
+        (None, Some(t)) => pipboy_ease(t),
+        _ => 0.0,
+    };
     // A heavier weapon in the hand sways slower and further, with its switch on.
     let gun_weight = combat.as_deref().filter(|_| m.hands.in_hand).and_then(|c| c.forms.weapons.get(&c.player_weapon()?)).map_or(0.0, |w| w.weight);
     let weight = gun_weight;
@@ -4652,6 +4737,10 @@ fn drive_body(
         })
     });
     let sway = crate::view_sway::rescale(sway, sway_share * if live { GLANCE_SWAY } else { 1.0 });
+    // While the glance holds the arm it is the view's, rigidly: no lag, no bob and nothing
+    // to catch up when a turn stops. Eased in and out with its raise, so the arm still
+    // comes up and goes down smoothly.
+    let sway = crate::view_sway::faded(sway, wrist_up);
     let mut moved = [sway != SwayPose::NONE, false];
     // The head bob in first person moves the whole arms rig, camera node, arms and
     // weapon together (`head_bob.rs`).
@@ -4821,12 +4910,24 @@ fn drive_body(
             (Some(t), Some(v)) => {
                 let normal = arms_magnification(v, first_fov);
                 let full = pip.on_arm() && !pip.live;
-                let (to, ease) = if full { (pip_size.as_deref().map_or(PIPBOY_FOV, |s| s.device_fov(PIPBOY_FOV)), pipboy_ease(t)) } else { (GLANCE_FOV, glance_ease(t)) };
+                // The fork's live wrist map (`crate::odin::wrist_screen`) is neither of
+                // those: a glance, not a menu, and drawn through a wider view than
+                // upstream's own, so the whole device sits in the lower left with the way
+                // ahead still in sight.
+                let (to, ease) = if full {
+                    (pip_size.as_deref().map_or(PIPBOY_FOV, |s| s.device_fov(PIPBOY_FOV)), pipboy_ease(t))
+                } else if menus_arm.is_none() {
+                    (WRIST_FOV, pipboy_ease(t))
+                } else {
+                    (GLANCE_FOV, glance_ease(t))
+                };
                 // The live Pip-Boy sits small in the lower left corner (`GLANCE_SCALE`,
-                // `GLANCE_SHIFT`), the full one as before.
-                let (scale, at) = if full { (1.0, Vec2::ZERO) } else { glance_frame() };
+                // `GLANCE_SHIFT`), the full one as before; the fork's wrist glance places
+                // its own node instead (`drop`, `side`, below), so it takes no shift, turn
+                // or scale here.
+                let (scale, at) = if full || menus_arm.is_none() { (1.0, Vec2::ZERO) } else { glance_frame() };
                 shift = at * ease;
-                if !full {
+                if !full && menus_arm.is_some() {
                     turn = Quat::IDENTITY.slerp(Quat::from_rotation_z(glance_face.yaw) * Quat::from_rotation_x(glance_face.pitch), ease);
                     // Turned about the screen's middle: the shift moves with it, the middle stays.
                     let (c, base) = (Vec3::from(glance_face.centre), Vec3::new(shift.x, 0.0, shift.y));
@@ -4842,8 +4943,15 @@ fn drive_body(
             }
             _ => 1.0,
         };
-        let forward = Vec3::from_array(nvf_play::space::look_dir(player.heading, player.pitch));
-        place_lens(f, eye, forward, k, shift, ahead, turn, &mut transforms);
+        // The view's own frame, so the arms hang off the camera and nothing else
+        // (`view_frame`, `lens_at`).
+        let view = view_frame(player.heading, player.pitch);
+        // The glance holds the arm lower than a menu would and, unless the player asked
+        // for Centre, over to the left, so the way ahead is read beside the device
+        // (`WRIST_DROP`, `WRIST_SIDE`, `wrist_arm::Position`).
+        let centred = wrist.as_deref().is_some_and(|w| w.centred());
+        let (drop, side) = (wrist_drop() * wrist_up, if centred { 0.0 } else { -wrist_side() * wrist_up });
+        place_lens(f, eye, view, k, shift, ahead, turn, drop, side, &mut transforms);
         lens_k = k;
     }
     match first.and_then(|(_, v)| v) {
@@ -5047,6 +5155,59 @@ fn drive_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The arms' frame is the view's own: it looks where the view looks and its right is
+    /// the view's right, at every heading and pitch, and it turns smoothly all the way
+    /// round. (`Quat::from_rotation_arc`, which placed them until 2026-11-22, points the
+    /// same way but rolls about the look, and south, where the view faces −Y, it has no
+    /// answer at all.)
+    #[test]
+    fn the_arms_frame_is_the_views_own_the_whole_way_round() {
+        let turns = (0..=72).map(|i| i as f32 * std::f32::consts::TAU / 72.0);
+        for pitch in [-1.2, -0.35, 0.0, 0.35, 1.2] {
+            for heading in turns.clone() {
+                let view = view_frame(heading, pitch);
+                // It looks where the view looks.
+                let look = Vec3::from_array(nvf_play::space::look_dir(heading, pitch));
+                assert!((view * Vec3::Y).distance(look) < 1e-5, "{heading} {pitch}: {} against {look}", view * Vec3::Y);
+                // Its right is the heading's right, level with the world whatever the pitch:
+                // what the camera itself calls right (`space::look_rotation`).
+                let right = Vec3::new(heading.cos(), -heading.sin(), 0.0);
+                assert!((view * Vec3::X).distance(right) < 1e-5, "{heading} {pitch}: {} against {right}", view * Vec3::X);
+            }
+        }
+    }
+
+    /// The glance's device sits in the same place in the picture at every heading: its
+    /// drop and its side offset are in the view's own frame, so a full turn moves it not at
+    /// all and nothing jumps as the view passes south [the owner's Odin clip, map.14].
+    #[test]
+    fn the_glances_device_keeps_its_place_in_the_picture_through_a_full_turn() {
+        let eye = Vec3::new(120.0, -40.0, 96.0);
+        let (drop, side) = (WRIST_DROP, -WRIST_SIDE);
+        for pitch in [-0.6, 0.0, 0.6] {
+            let mut was: Option<Vec3> = None;
+            for i in 0..=360 {
+                let heading = i as f32 * std::f32::consts::TAU / 360.0;
+                let view = view_frame(heading, pitch);
+                // Where the lens node stands, read in the view's own frame: the same offset
+                // from the eye at every heading.
+                let seen = view.inverse() * (lens_at(eye, view, drop, side) - eye);
+                let want = view.inverse() * (-Vec3::Z * drop) + Vec3::X * side;
+                assert!(seen.distance(want) < 1e-4, "{heading}: {seen} against {want}");
+                if let Some(was) = was {
+                    // And it never jumps: a degree of turn moves it a hair at the most.
+                    assert!(seen.distance(was) < 1e-3, "{heading}: it jumped from {was} to {seen}");
+                }
+                was = Some(seen);
+            }
+        }
+        // With no glance up (the menus' raise, ordinary play) the node is the eye itself,
+        // whatever the frame: nothing of this touches them.
+        for heading in [0.0, 1.0, std::f32::consts::PI] {
+            assert_eq!(lens_at(eye, view_frame(heading, 0.2), 0.0, 0.0), eye);
+        }
+    }
 
     #[test]
     fn first_person_pistol_steps_at_the_originals_pace() {

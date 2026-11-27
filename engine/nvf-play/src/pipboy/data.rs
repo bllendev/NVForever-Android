@@ -62,7 +62,9 @@
 
 pub mod marker;
 pub mod touch_map;
+// `WorldMap` and its projection are read by the live wrist map too (`crate::wrist_arm`).
 pub(crate) mod model;
+// The Local Map's outline producer is the live wrist map's base too (`crate::wrist_local`).
 pub(crate) mod outline;
 pub(crate) mod read;
 
@@ -137,8 +139,9 @@ const DOT: f32 = 8.0;
 /// (255 under it).
 const MARKER_GROW: f32 = 1.75;
 const MARKER_BRIGHTNESS: (f32, f32) = (220.0, 255.0);
-/// The map picture: alpha 128 at brightness 255.
-pub(crate) const MAP_ALPHA: f32 = 128.0;
+/// The map picture: alpha 128 at brightness 255. (Public: the live wrist map lays the
+/// same picture on the arm's own screen, nvforever `wrist_screen`.)
+pub const MAP_ALPHA: f32 = 128.0;
 /// The player's arrow: `glow_cursor.dds`, 1.28 times as high as wide.
 const CURSOR_FILE: &str = "Interface\\Icons\\Misc\\glow_cursor.dds";
 const CURSOR_ASPECT: f32 = 1.28;
@@ -514,7 +517,12 @@ pub struct DataState {
     /// The landscape surfaces of the cells the outline read (by grid square; `None` for a
     /// square without land), smoothed or stored as the run draws and collides them
     /// (`crate::smooth_terrain`, #2149), kept while in the current outline's bounds.
-    outline_land: HashMap<(i32, i32), Option<fnv_world::land_surface::Surface>>,
+    outline_land: outline::LandCache,
+    /// The glance's own outline round the player (`live_map`), the landscape surfaces it
+    /// read, and its alpha once made.
+    live_outline: Option<Outline>,
+    live_land: outline::LandCache,
+    live_alpha: Option<std::sync::Arc<Vec<u8>>>,
     /// How many markers the world map showed when last logged.
     world_logged: Option<(u32, usize, usize, usize, usize)>,
     /// The World Map's companion count at the last log.
@@ -3371,30 +3379,13 @@ pub(crate) fn advance_outline_batch(
 }
 
 /// Cast the outline's rays for up to `budget` (outdoors a ray landing nowhere takes the
-/// cell's landscape height, read once into `lands`).
-fn cast_outline(o: &mut Outline, lands: &mut HashMap<(i32, i32), Option<fnv_world::land_surface::Surface>>, game: &mut Game, budget: std::time::Duration) {
-    let world = o.key.1;
-    let data = game.world.as_ref().filter(|_| !o.interior).map(|w| (w.lo, w.schema, w.index));
-    let grid = data.and_then(|(_, _, index)| index.worldspaces.get(&world)).map(|ws| &ws.grid);
-    let mut ground = |x: f32, y: f32| -> Option<f32> {
-        let ((lo, schema, index), grid) = (data?, grid?);
-        let g = ((x / model::CELL).floor() as i32, (y / model::CELL).floor() as i32);
-        // The surface the loaded collision has too, so the outline does not change where
-        // the rays leave the loaded cells.
-        let surface = lands.entry(g).or_insert_with(|| {
-            let ids = fnv_world::land_surface::land_ids(g, |n| grid.get(&n).and_then(|c| index.cells.get(c)).and_then(|c| c.land));
-            fnv_world::land_surface::load_surface(lo, schema, &ids, crate::smooth_terrain::spec())
-        });
-        surface.as_ref()?.height_at(x - g.0 as f32 * model::CELL, y - g.1 as f32 * model::CELL)
-    };
+/// cell's landscape height, read once into `lands`). The producer's own
+/// [`outline::cast`], which the fork's live wrist map calls with a grid of its own
+/// (`crate::wrist_local`).
+fn cast_outline(o: &mut Outline, lands: &mut outline::LandCache, game: &mut Game, budget: std::time::Duration) {
+    let data = game.world.as_ref().filter(|_| !o.interior).map(|w| (w.0, o.key.1));
     let Some(phys) = game.phys.as_mut() else { return };
-    let player_key = phys.player.as_ref().map(|c| c.key());
-    let q = phys.world.queries_no_hitvol();
-    let filter = outline_filter(player_key);
-    let started = std::time::Instant::now();
-    while !o.done() && started.elapsed() < budget {
-        advance_outline_batch(o, OUTLINE_BATCH, &q, &filter, &mut ground);
-    }
+    outline::cast(o, phys, lands, data, budget, OUTLINE_BATCH);
 }
 
 /// Whether two outlines' keys are of the same place and floor (the interior, the worldspace

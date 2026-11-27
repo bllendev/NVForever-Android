@@ -353,7 +353,8 @@ mod shared_table_tests {
     /// #3032's volumetric light row and its strength; #3776's world decal limit row;
     /// #3843's localized armor DT/DR row; the casino screens' poker tables and Caravan tips
     /// rows; the physical lighting, subsurface scattering and screen-space bounce light rows; the Light campfires row;
-    /// #4690's tonemapping preset row; the Pip-Boy glance row), by the group it registers with.
+    /// #4690's tonemapping preset row; the Pip-Boy glance row; the fork's live glance rows),
+    /// by the group it registers with.
     pub(super) const KNOWN: &[(&str, &str)] = &[
         ("detached-camera", "Gameplay"),
         ("gore-shake", "Gameplay"),
@@ -407,6 +408,14 @@ mod shared_table_tests {
         ("aim-assist", "Controller"),
         ("aim-slowdown", "Controller"),
         ("aim-lock", "Controller"),
+        ("wrist-map", "Gameplay"),
+        ("wrist-map-raise", "Gameplay"),
+        ("wrist-map-style", "Gameplay"),
+        ("wrist-map-position", "Gameplay"),
+        ("wrist-map-zoom", "Gameplay"),
+        ("wrist-map-rotate", "Gameplay"),
+        ("wrist-hud", "Gameplay"),
+        ("wrist-hud-flash", "Gameplay"),
         ("autosave-travel", "Saving"),
         ("autosave-fast-travel", "Saving"),
         ("autosave-wait", "Saving"),
