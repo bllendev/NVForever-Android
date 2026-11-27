@@ -34,6 +34,8 @@ use encase::internal::ReadFrom;
 use encase::private::Reader;
 use encase::ShaderType;
 
+mod map_diagnostic;
+
 /// A plugin that enables reading back gpu buffers and textures to the cpu.
 pub struct GpuReadbackPlugin {
     /// Describes the number of frames a buffer can be unused before it is removed from the pool in
@@ -51,7 +53,10 @@ impl Default for GpuReadbackPlugin {
 
 impl Plugin for GpuReadbackPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(ExtractComponentPlugin::<Readback>::default())
+        app.add_plugins((
+            ExtractComponentPlugin::<Readback>::default(),
+            ExtractComponentPlugin::<ReadbackDiagnosticLabel>::default(),
+        ))
             .register_type::<ReadbackOnce>()
             .add_systems(
                 First,
@@ -115,6 +120,14 @@ impl Readback {
     }
 }
 
+/// NVForever patch (`engine/vendor/README.md`): an optional code-defined label for a
+/// [`Readback`], so a failed buffer map says which readback it was and not only that one
+/// failed. Use a short static identifier, not an asset path or gameplay data. It changes
+/// nothing about whether or how a readback runs.
+#[derive(Component, ExtractComponent, Clone, Copy)]
+#[extract_app(RenderApp)]
+pub struct ReadbackDiagnosticLabel(pub &'static str);
+
 /// Marker component that pairs with a [`Readback`] to indicate the entity should be
 /// despawned after the first [`ReadbackComplete`] event fires for it.
 ///
@@ -144,7 +157,7 @@ impl ReadbackOnce {
 
 fn cleanup_readback_once(mut commands: Commands, query: Query<Entity, With<ReadbackOnce>>) {
     for entity in &query {
-        commands.entity(entity).remove::<(Readback, ReadbackOnce)>();
+        commands.entity(entity).remove::<(Readback, ReadbackOnce, ReadbackDiagnosticLabel)>();
     }
 }
 
@@ -272,6 +285,8 @@ struct GpuReadbacks {
 
 struct GpuReadback {
     pub entity: Entity,
+    // NVForever patch: the label the caller gave this readback, for a failed map.
+    pub diagnostic_label: Option<&'static str>,
     pub src: ReadbackSource,
     pub buffer: Buffer,
     pub rx: Receiver<Option<Vec<u8>>>,
@@ -305,9 +320,10 @@ fn prepare_buffers(
     mut buffer_pool: ResMut<GpuReadbackBufferPool>,
     gpu_images: Res<RenderAssets<GpuImage>>,
     ssbos: Res<RenderAssets<GpuShaderBuffer>>,
-    handles: Query<(&MainEntity, &Readback)>,
+    handles: Query<(&MainEntity, &Readback, Option<&ReadbackDiagnosticLabel>)>,
 ) {
-    for (entity, readback) in handles.iter() {
+    for (entity, readback, label) in handles.iter() {
+        let diagnostic_label = label.map(|label| label.0);
         match readback {
             Readback::Texture(image) => {
                 if let Some(gpu_image) = gpu_images.get(image)
@@ -325,6 +341,7 @@ fn prepare_buffers(
                     let (tx, rx) = async_channel::bounded(1);
                     readbacks.requested.push(GpuReadback {
                         entity: entity.id(),
+                        diagnostic_label,
                         src: ReadbackSource::Texture {
                             texture: gpu_image.texture.clone(),
                             layout,
@@ -358,6 +375,7 @@ fn prepare_buffers(
                     let (tx, rx) = async_channel::bounded(1);
                     readbacks.requested.push(GpuReadback {
                         entity: entity.id(),
+                        diagnostic_label,
                         src: ReadbackSource::Buffer {
                             start_offset_and_size: *start_offset_and_size,
                             buffer: ssbo.buffer.clone(),
@@ -410,10 +428,22 @@ fn map_buffers(mut readbacks: ResMut<GpuReadbacks>) {
     let requested = readbacks.requested.drain(..).collect::<Vec<GpuReadback>>();
     for readback in requested {
         let slice = readback.buffer.slice(..);
+        let diagnostic_label = readback.diagnostic_label;
         let buffer = readback.buffer.clone();
         let tx = readback.tx.clone();
+        // NVForever patch (`engine/vendor/README.md`): readbacks in flight, for the GPU
+        // flight recorder (`crate::gpu_counters`). Two relaxed atomic adds a readback.
+        {
+            use core::sync::atomic::Ordering::Relaxed;
+            crate::gpu_counters::READBACKS_IN_FLIGHT.fetch_add(1, Relaxed);
+            crate::gpu_counters::READBACKS_STARTED.fetch_add(1, Relaxed);
+        }
         slice.map_async(wgpu::MapMode::Read, move |res| {
-            complete_mapping(res, &tx, || {
+            // NVForever patch: one readback's in-flight count, decremented on every
+            // completion (success or failure) the same way.
+            crate::gpu_counters::READBACKS_IN_FLIGHT.fetch_sub(1, core::sync::atomic::Ordering::Relaxed);
+            let size = buffer.size();
+            complete_mapping(res, &tx, diagnostic_label, size, || {
                 // A failed range may already be unmapped or destroyed. Retire it
                 // without another wgpu operation in that case.
                 let data = buffer.slice(..).get_mapped_range().ok()?;
@@ -429,14 +459,20 @@ fn map_buffers(mut readbacks: ResMut<GpuReadbacks>) {
 
 // `None` is a terminal completion too. The render world drops the failed staging buffer
 // and only sends a public ReadbackComplete event when it has usable bytes.
+//
+// NVForever patch (`engine/vendor/README.md`): `diagnostic_label` and `size` name the
+// failed readback in the warning (`map_diagnostic::warn_failed_map`) instead of leaving
+// every map_async failure to read the same line.
 fn complete_mapping(
     mapped: Result<(), wgpu::BufferAsyncError>,
     tx: &Sender<Option<Vec<u8>>>,
+    diagnostic_label: Option<&'static str>,
+    size: u64,
     read: impl FnOnce() -> Option<Vec<u8>>,
 ) {
     let data = match mapped {
         Err(error) => {
-            warn!("GPU readback map_async failed: {error}");
+            map_diagnostic::warn_failed_map(&error, diagnostic_label, size);
             None
         }
         Ok(()) => {
@@ -459,7 +495,7 @@ mod tests {
     #[test]
     fn map_failure_completes_without_reading_the_range() {
         let (tx, rx) = async_channel::bounded(1);
-        complete_mapping(Err(wgpu::BufferAsyncError), &tx, || {
+        complete_mapping(Err(wgpu::BufferAsyncError), &tx, Some("water-pixels"), 16, || {
             panic!("read after a failed map")
         });
         assert_eq!(rx.try_recv(), Ok(None));
@@ -468,7 +504,7 @@ mod tests {
     #[test]
     fn range_failure_completes_after_a_successful_map() {
         let (tx, rx) = async_channel::bounded(1);
-        complete_mapping(Ok(()), &tx, || None);
+        complete_mapping(Ok(()), &tx, None, 0, || None);
         assert_eq!(rx.try_recv(), Ok(None));
     }
 }
