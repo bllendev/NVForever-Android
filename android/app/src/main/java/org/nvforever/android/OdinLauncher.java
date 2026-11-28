@@ -278,9 +278,17 @@ final class OdinLauncher {
      */
     void homeRows(LinearLayout about) {
         String ended = ui.state.isNull("lastRunNote") ? "" : ui.state.optString("lastRunNote", "");
+        String leftOut = leftOutNote();
         LinearLayout report = ui.card(ended.isEmpty() ? "Report a problem" : "The last run ended unexpectedly");
         if (!ended.isEmpty()) {
             ui.add(report, ui.label(ended, 15, ui.text));
+        }
+        // A plugin the engine left out of the load order costs the player that whole mod and
+        // nothing else says so: the game starts and plays as if the mod were not installed
+        // (crate::odin::left_out_note).
+        if (!leftOut.isEmpty()) {
+            ui.add(report, ui.label(leftOut, 15, ui.gold));
+            ui.add(report, ui.tap("Sort masters first", false, ui.editable(), this::sortMasters));
         }
         ui.add(report, ui.label(compact.on
             ? "One text file: this build, this device and the newest run log. Sent nowhere by itself."
@@ -804,11 +812,22 @@ final class OdinLauncher {
 
     /** This build and this device, the one line of the report that is not a log. */
     String header() {
+        String leftOut = leftOutNote();
         return "NVForever " + activity.installedVersion() + " (" + activity.getPackageName() + ")"
             + "\ndevice: " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")"
             + "\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + "), "
             + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown ABI")
+            + (leftOut.isEmpty() ? "" : "\nload order: " + leftOut)
             + "\nwritten: " + new Date();
+    }
+
+    /**
+     * What the launcher says about the plugins the engine left out of the load order at the
+     * last start: Home shows it, and the debug report carries it above the logs that say
+     * which ones they were (crate::odin::left_out_note).
+     */
+    private String leftOutNote() {
+        return ui.state.isNull("leftOutNote") ? "" : ui.state.optString("leftOutNote", "");
     }
 
     private void exportLog() {
