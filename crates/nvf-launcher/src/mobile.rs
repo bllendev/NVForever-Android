@@ -77,6 +77,7 @@ fn handle(home: &EngineHome, req: Request, get: &mut impl FnMut(&str) -> Result<
                 "inPlaceNote": crate::odin::last_note(),
                 "inPlaceChecking": crate::odin::checking(),
                 "lastRunNote": crate::odin::last_run_note(&home.root),
+                "leftOutNote": crate::odin::left_out_note(&home.root),
             }))
         }
         Request::ValidateImport { path } => {
