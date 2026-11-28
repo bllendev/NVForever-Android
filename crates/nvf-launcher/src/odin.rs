@@ -59,8 +59,11 @@
 //!   folder the player picks is an ordinary filesystem path and reading it needs no copy.
 //! - **Load save**, the saves newest first ([`Ask::Saves`]), which starts the game on the
 //!   chosen one through upstream's own one-start request ([`chosen_save`]).
+//! - **Sort masters first** on the Mods page, and **Fix load order** on the dialog a refused
+//!   start raises ([`order`]), which puts every master above the plugins built on it.
 //! - a line on Home when the last run ended unexpectedly ([`last_run_note`]), which is what
-//!   points the player at Export debug log.
+//!   points the player at Export debug log, and one when the engine left plugins out of the
+//!   load order at the last start ([`left_out_note`]), which nothing else says.
 //!
 //! Backing saves up and exporting a debug log need no decision from here: they are files, and
 //! `SaveBackup.java` and `DebugReport.java` own them.
