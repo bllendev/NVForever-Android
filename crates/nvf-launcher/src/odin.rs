@@ -79,6 +79,10 @@ pub mod masters;
 /// Sort masters first: the load order with every master above the plugins built on it.
 pub mod order;
 
+/// Auto sort (LOOT rules): LOOT's own sorting library over its downloaded masterlist, with
+/// the masters-first rules still having the last word.
+pub mod loot;
+
 /// The file naming the game folder to read in place, beside the engine home in the app's
 /// private files directory. Keep the name the same as `OdinFork.DATA_PATH`.
 pub const DATA_PATH_FILE: &str = "data-path.txt";
@@ -377,10 +381,28 @@ pub enum Ask {
     /// Put every master above the plugins built on it, which is the Mods page's Sort
     /// masters first and the refused start's Fix load order ([`order`]).
     SortMasters,
+    /// Whether this device has LOOT's rules, how old they are, and whether the last sort can
+    /// be taken back, which is what draws the Mods page's Auto sort rows ([`loot`]).
+    LootState,
+    /// What Auto sort (LOOT rules) would do, for the sheet that asks before it is done.
+    /// `update` fetches LOOT's rules again whatever their age, which is Update rules.
+    LootPlan {
+        #[serde(default)]
+        update: bool,
+    },
+    /// Write a plan's order, which is what the sheet's own button does. `order` is the plan's
+    /// own, so the sheet and the file can never disagree.
+    LootSort { order: Vec<String> },
+    /// Put the load order back as it was before the last sort ([`order::undo`]).
+    UndoSort,
 }
 
 /// Answers an [`Ask`]. Errors are what the launcher shows the player, so they are sentences.
-pub fn handle(home: &Path, ask: Ask) -> Result<Value, String> {
+pub fn handle(
+    home: &Path,
+    ask: Ask,
+    get: &mut impl FnMut(&str) -> Result<String, String>,
+) -> Result<Value, String> {
     match ask {
         Ask::ChooseFolder { path } => choose_folder(home, &path).map(Value::from),
         Ask::LookAgain => {
@@ -391,6 +413,10 @@ pub fn handle(home: &Path, ask: Ask) -> Result<Value, String> {
         Ask::Masters => Ok(masters::as_json(home)),
         Ask::TurnOffMissing => masters::turn_off(home).map(|off| json!({"turnedOff": off})),
         Ask::SortMasters => order::sort_home(home).map(|s| json!({"moved": s.moved, "left": s.left})),
+        Ask::LootState => Ok(loot::state_json(home)),
+        Ask::LootPlan { update } => loot::plan(home, update, get).map(|p| p.as_json()),
+        Ask::LootSort { order } => loot::apply(home, &order).map(|moved| json!({"moved": moved})),
+        Ask::UndoSort => order::undo(home).map(|plugins| json!({"plugins": plugins})),
     }
 }
 
