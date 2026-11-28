@@ -30,7 +30,13 @@
 //! `fnv_esm::raw::record_flags::MASTER`.]`
 
 use fnv_install::{plugins, EngineHome};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// The load order as it was before the last sort, kept beside `plugins.txt` so that either
+/// sort can be taken back ([`undo`]). One file, replaced by each sort, because the player's
+/// ask is "put it back how it was" and not a history. The launcher never names this file: it
+/// asks whether there is one ([`can_undo`]) and asks for it back.
+pub const BACKUP: &str = "plugins.txt.before-sort";
 
 /// One plugin as the sort sees it.
 #[derive(Clone, Debug)]
@@ -146,6 +152,87 @@ fn master_flag(path: &Path) -> bool {
     u32::from_le_bytes([head[8], head[9], head[10], head[11]]) & 0x0000_0001 != 0
 }
 
+/// One [`Row`] per entry of a load order: the file that would load for each name, and what
+/// its header says. Shared with [`super::loot`], which sorts the same rows with LOOT's rules
+/// before this module has the last word on them.
+pub(super) fn rows_of(data: &Path, mods: &Path, entries: &[(String, bool)]) -> Vec<Row> {
+    entries
+        .iter()
+        .map(|(name, _)| {
+            let path = plugins::plugin_path(data, Some(mods), name);
+            Row { name: name.clone(), esm: master_flag(&path), masters: plugins::master_names(&path) }
+        })
+        .collect()
+}
+
+/// Where the load order before the last sort is kept.
+fn backup_file(engine: &EngineHome) -> PathBuf {
+    engine.plugins_file().with_file_name(BACKUP)
+}
+
+/// Whether Undo last sort has something to put back.
+pub fn can_undo(home: &Path) -> bool {
+    backup_file(&EngineHome::new(home)).is_file()
+}
+
+/// Put the load order back as it was before the last sort, and forget it, so the row goes
+/// once it has been used. Returns how many plugins the restored list has.
+pub fn undo(home: &Path) -> Result<usize, String> {
+    let engine = EngineHome::new(home);
+    let kept = backup_file(&engine);
+    let text = std::fs::read_to_string(&kept).map_err(|_| "There is no load order to put back.".to_string())?;
+    let count = plugins::PluginList::parse(&text).entries.len();
+    let path = engine.plugins_file();
+    fnv_install::guard_write(&path, None).map_err(|e| e.to_string())?;
+    fnv_install::write_whole(&path, text.as_bytes()).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&kept);
+    Ok(count)
+}
+
+/// Write `names` as this home's load order, which is what both sorts end in.
+///
+/// `names` has to be the list `plugins.txt` holds, reordered and nothing else: a sort planned
+/// before the player turned a plugin on, or before a mod was installed, is refused rather than
+/// applied to a list it was not made for. Each line keeps its own state, so a master that is
+/// turned off still moves and stays off. Nothing is written when nothing moves, and what was
+/// there is kept as [`BACKUP`] when something does.
+pub(super) fn write_order(home: &Path, names: &[String]) -> Result<usize, String> {
+    let engine = EngineHome::new(home);
+    let Some((_, game, _)) = super::masters::load_order(&engine) else {
+        return Err("Set up a game folder first.".into());
+    };
+    let text = std::fs::read_to_string(engine.plugins_file()).unwrap_or_default();
+    let mut list = plugins::PluginList::parse(&text);
+    let changed = || "The plugin list has changed. Nothing was moved.".to_string();
+    if names.len() != list.entries.len() {
+        return Err(changed());
+    }
+    let mut taken = vec![false; list.entries.len()];
+    let mut order: Vec<usize> = Vec::with_capacity(names.len());
+    for name in names {
+        // The first line of that name that is not already placed, so a list naming the same
+        // plugin twice is still a permutation rather than a lost line.
+        let at = list
+            .entries
+            .iter()
+            .enumerate()
+            .position(|(i, e)| !taken[i] && e.name == *name)
+            .ok_or_else(changed)?;
+        taken[at] = true;
+        order.push(at);
+    }
+    let moved = moved(&order);
+    if moved == 0 {
+        return Ok(0);
+    }
+    let path = engine.plugins_file();
+    fnv_install::guard_write(&path, Some(&game)).map_err(|e| e.to_string())?;
+    fnv_install::write_whole(&backup_file(&engine), text.as_bytes()).map_err(|e| e.to_string())?;
+    list.entries = order.iter().map(|&i| list.entries[i].clone()).collect();
+    fnv_install::write_whole(&path, list.to_text().as_bytes()).map_err(|e| e.to_string())?;
+    Ok(moved)
+}
+
 /// Sort this home's `plugins.txt`, as the Mods page's Sort masters first and the refused
 /// start's Fix load order both ask. The file is written the way the Mods page writes it
 /// (`mobile::Request::Plugin`), and only when something actually moves.
@@ -154,33 +241,37 @@ pub fn sort_home(home: &Path) -> Result<Sorted, String> {
     let Some((entries, game, mods)) = super::masters::load_order(&engine) else {
         return Err("Set up a game folder first.".into());
     };
-    let rows: Vec<Row> = entries
-        .iter()
-        .map(|(name, _)| {
-            let path = plugins::plugin_path(&game.data, Some(&mods), name);
-            Row { name: name.clone(), esm: master_flag(&path), masters: plugins::master_names(&path) }
-        })
-        .collect();
+    let rows = rows_of(&game.data, &mods, &entries);
     let (order, left) = sorted(&rows);
-    let moved = moved(&order);
-    if moved == 0 {
-        return Ok(Sorted { moved, left });
-    }
-    let text = std::fs::read_to_string(engine.plugins_file()).unwrap_or_default();
-    let mut list = plugins::PluginList::parse(&text);
-    if list.entries.len() != entries.len() || list.entries.iter().zip(&entries).any(|(e, (name, _))| e.name != *name) {
-        return Err("The plugin list has changed. Nothing was moved.".into());
-    }
-    list.entries = order.iter().map(|&i| list.entries[i].clone()).collect();
-    let path = engine.plugins_file();
-    fnv_install::guard_write(&path, Some(&game)).map_err(|e| e.to_string())?;
-    fnv_install::write_whole(&path, list.to_text().as_bytes()).map_err(|e| e.to_string())?;
+    let names: Vec<String> = order.iter().map(|&i| rows[i].name.clone()).collect();
+    let moved = write_order(home, &names)?;
     Ok(Sorted { moved, left })
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+
+    /// A plugin file at `path`: a TES4 record whose header carries the master flag when
+    /// `esm` and names `masters`, as [`master_flag`] and `plugins::master_names` read one
+    /// (docs/spec-notes/esm.md). Shared with [`super::super::loot`]'s tests.
+    pub(in crate::odin) fn plugin(path: &Path, esm: bool, masters: &[&str]) {
+        let mut body = Vec::new();
+        for master in masters {
+            let mut raw = master.as_bytes().to_vec();
+            raw.push(0);
+            body.extend(b"MAST");
+            body.extend((raw.len() as u16).to_le_bytes());
+            body.extend(&raw);
+        }
+        let mut file = Vec::new();
+        file.extend(b"TES4");
+        file.extend((body.len() as u32).to_le_bytes());
+        file.extend(if esm { 1u32 } else { 0u32 }.to_le_bytes());
+        file.extend([0u8; 12]);
+        file.extend(&body);
+        std::fs::write(path, file).unwrap();
+    }
 
     fn row(name: &str, masters: &[&str]) -> Row {
         Row {
@@ -330,25 +421,7 @@ mod tests {
         for name in fnv_install::REQUIRED_DATA_FILES {
             std::fs::write(data.join(name), b"x").unwrap();
         }
-        // A TES4 header with the master flag and the masters it names, as
-        // `plugins::master_names` and `master_flag` read one (docs/spec-notes/esm.md).
-        let plugin = |name: &str, esm: bool, masters: &[&str]| {
-            let mut body = Vec::new();
-            for master in masters {
-                let mut raw = master.as_bytes().to_vec();
-                raw.push(0);
-                body.extend(b"MAST");
-                body.extend((raw.len() as u16).to_le_bytes());
-                body.extend(&raw);
-            }
-            let mut file = Vec::new();
-            file.extend(b"TES4");
-            file.extend((body.len() as u32).to_le_bytes());
-            file.extend(if esm { 1u32 } else { 0u32 }.to_le_bytes());
-            file.extend([0u8; 12]);
-            file.extend(&body);
-            std::fs::write(data.join(name), file).unwrap();
-        };
+        let plugin = |name: &str, esm: bool, masters: &[&str]| super::tests::plugin(&data.join(name), esm, masters);
         plugin("FalloutNV.esm", true, &[]);
         plugin("HonestHearts.esm", true, &["FalloutNV.esm"]);
         plugin("YUP.esm", true, &["FalloutNV.esm", "HonestHearts.esm"]);

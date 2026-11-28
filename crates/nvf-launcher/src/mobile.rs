@@ -187,7 +187,7 @@ fn handle(home: &EngineHome, req: Request, get: &mut impl FnMut(&str) -> Result<
             Ok(json!({"posts": posts, "source": source, "next": next.and_then(|n| n.at.map(|at| json!({"version": n.version, "at": at})))}))
         }
         Request::CheckUpdate { current } => check_update(&current, get),
-        Request::Odin { ask } => crate::odin::handle(&home.root, ask),
+        Request::Odin { ask } => crate::odin::handle(&home.root, ask, get),
         Request::Countdown { version, at, now } => Ok(json!(if at > now {
             format!("{version} · {}", news::countdown_text(at.saturating_sub(now)))
         } else { String::new() })),
