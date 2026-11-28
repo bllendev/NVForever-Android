@@ -525,6 +525,93 @@ fn refused_start_note(logs: &Path, names: &[String], newest_run: Option<&str>) -
     ))
 }
 
+/// What the engine prints for every plugin it would not load (`world::open_plugins`:
+/// `plugin <name> left out: <why>`, on stderr before the run log is up and in the run log
+/// once it is).
+const LEFT_OUT: &str = " left out:";
+
+/// The plugins named as left out in `text`, each one once, in the order it says them.
+fn left_out_in(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let Some((before, _)) = line.split_once(LEFT_OUT) else { continue };
+        let Some((_, name)) = before.rsplit_once("plugin ") else { continue };
+        let name = name.trim();
+        if !name.is_empty() && !out.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            out.push(name.to_string());
+        }
+    }
+    out
+}
+
+/// The process a log's name ends with, which is what pairs a start log with the run log of
+/// the same run (`nvforever-<stamp>-<pid>.log`, `start-<stamp>-<pid>.txt`).
+fn pid_of(name: &str) -> Option<&str> {
+    let (stem, _) = name.rsplit_once('.')?;
+    stem.rsplit_once('-').map(|(_, pid)| pid)
+}
+
+/// The logs the last start left: the newer of the newest run log and the newest start log,
+/// and the other half of that same run when it is there. Both are read, because a start that
+/// died before the run log was up left its lines only in the start log, and a start that got
+/// further left them in both.
+fn last_start_logs(logs: &Path) -> Vec<PathBuf> {
+    let names: Vec<String> = match std::fs::read_dir(logs) {
+        Ok(dir) => dir.flatten().filter_map(|e| e.file_name().into_string().ok()).collect(),
+        Err(_) => return Vec::new(),
+    };
+    let newest = |prefix: &str, ext: &str| -> Option<(String, String)> {
+        names
+            .iter()
+            .filter(|n| n.starts_with(prefix) && n.ends_with(ext))
+            .filter_map(|n| stamp_of(n, prefix).map(|at| (at.to_string(), n.clone())))
+            .max()
+    };
+    let run = newest("nvforever-", ".log");
+    let start = newest(START_LOG.0, START_LOG.1);
+    let (last, other) = match (&run, &start) {
+        (Some(r), Some(s)) if s.0 > r.0 => (Some(s), Some(r)),
+        (Some(r), Some(s)) => (Some(r), Some(s)),
+        (Some(r), None) => (Some(r), None),
+        (None, s) => (s.as_ref(), None),
+    };
+    let Some((_, name)) = last else { return Vec::new() };
+    let mut out = vec![logs.join(name)];
+    if let Some((_, pair)) = other {
+        if pid_of(name).is_some() && pid_of(name) == pid_of(pair) {
+            out.push(logs.join(pair));
+        }
+    }
+    out
+}
+
+/// The line Home and the debug report show when the engine left plugins out of the load
+/// order at the last start. `None` when it left none out, or there is no log to read.
+///
+/// The engine says this and goes on playing (`fnv_esm::loadorder::drop_unloadable`), so the
+/// game can start looking fine with a mod silently absent, which is what the owner's run of
+/// 2026-11-28 did with 31 of them. Nothing a player can see said so until this line.
+pub fn left_out_note(home: &Path) -> Option<String> {
+    let logs = fnv_install::EngineHome::new(home).logs();
+    let mut names: Vec<String> = Vec::new();
+    for path in last_start_logs(&logs) {
+        // The head, not the tail: the engine says what it left out while the world opens,
+        // which is the beginning of any log however long the run then was.
+        for name in left_out_in(&read_head(&path, 256 * 1024).unwrap_or_default()) {
+            if !names.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
+                names.push(name);
+            }
+        }
+    }
+    (!names.is_empty()).then(|| {
+        format!(
+            "{} {} left out at the last start (Report a problem for details).",
+            names.len(),
+            if names.len() == 1 { "plugin was" } else { "plugins were" }
+        )
+    })
+}
+
 /// The `YYYYMMDD-HHMMSS` a log's name carries after `prefix` (`crash::stamp`), which is what
 /// says which of two logs is the later.
 fn stamp_of<'a>(name: &'a str, prefix: &str) -> Option<&'a str> {
@@ -550,6 +637,15 @@ fn ended_abnormally(text: &str) -> bool {
     !text.contains("run log: the game exited normally")
         && !text.contains("run log: the game stopped at the start:")
         && !text.contains("crash report written to")
+}
+
+/// The first `bytes` of a file, as text. What the engine says about the load order it is
+/// opening is in every log's first lines, so this is where to look for it.
+fn read_head(path: &Path, bytes: u64) -> Option<String> {
+    use std::io::Read;
+    let mut raw = Vec::new();
+    std::fs::File::open(path).ok()?.take(bytes).read_to_end(&mut raw).ok()?;
+    Some(String::from_utf8_lossy(&raw).into_owned())
 }
 
 /// The last `bytes` of a file, as text, with any partial character at the cut dropped. A run
@@ -812,6 +908,50 @@ mod tests {
         // Only the newest log is the last run.
         std::fs::write(logs.join("nvforever-20261127-130000-43.log"), "started\n").unwrap();
         assert!(last_run_note(&home).is_some_and(|n| n.contains("130000-43")));
+        let _ = std::fs::remove_dir_all(&files);
+    }
+
+    /// The plugins the engine left out of the load order: Home says how many, because the
+    /// game goes on playing without them and nothing else says so.
+    #[test]
+    fn home_says_how_many_plugins_were_left_out() {
+        let files = temp("left-out");
+        let home = files.join("NVForever");
+        let logs = home.join("logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        assert_eq!(left_out_note(&home), None, "no log at all");
+
+        // The engine's own words, as the run log has them: the two faults and a mod that
+        // cannot be read at all, one of them said twice.
+        let run = "nvforever-20261128-120000-42.log";
+        std::fs::write(
+            logs.join(run),
+            "archives: Fallout - Misc.bsa\n\
+             WARN nvforever::world: plugin YUP - Base Game + All DLC.esm left out: YUP - Base Game + All DLC.esm requires master HonestHearts.esm, which loads after it\n\
+             WARN nvforever::world: plugin TLD_Travelers.esm left out: TLD_Travelers.esm requires master LonesomeRoad.esm, which loads after it\n\
+             WARN nvforever::world: plugin Broken.esp left out: cannot be read: unexpected end of file\n\
+             WARN nvforever::world: plugin YUP - Base Game + All DLC.esm left out: said twice\n\
+             INFO nvforever: started\n",
+        )
+        .unwrap();
+        let note = left_out_note(&home).expect("three plugins were left out");
+        assert_eq!(note, "3 plugins were left out at the last start (Report a problem for details).");
+
+        // The start log of the same run says the same lines on stderr: each plugin is still
+        // counted once.
+        std::fs::write(
+            logs.join("start-20261128-115959-42.txt"),
+            "NVForever start log\nwarning: plugin Broken.esp left out: cannot be read: unexpected end of file\n",
+        )
+        .unwrap();
+        assert_eq!(left_out_note(&home).as_deref(), Some("3 plugins were left out at the last start (Report a problem for details)."));
+
+        // One of them reads as one, and a run that left none out says nothing.
+        std::fs::remove_file(logs.join("start-20261128-115959-42.txt")).unwrap();
+        std::fs::write(logs.join(run), "warning: plugin Lonely.esp left out: cannot be read: no such file\n").unwrap();
+        assert_eq!(left_out_note(&home).as_deref(), Some("1 plugin was left out at the last start (Report a problem for details)."));
+        std::fs::write(logs.join(run), "archives: Fallout - Misc.bsa\nINFO nvforever: started\n").unwrap();
+        assert_eq!(left_out_note(&home), None);
         let _ = std::fs::remove_dir_all(&files);
     }
 
