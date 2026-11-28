@@ -513,15 +513,24 @@ final class OdinLauncher {
      */
     void pluginRows(LinearLayout box, JSONArray items, boolean haveGame) throws JSONException {
         JSONArray problems = missingMasters();
+        int missing = howMany(problems, "missing");
+        int late = howMany(problems, "after");
         if (problems.length() > 0) {
             LinearLayout warning = ui.row();
             warning.setGravity(Gravity.CENTER_VERTICAL);
-            warning.addView(ui.label(missingSummary(problems), 15, ui.gold),
+            warning.addView(ui.label(OdinLoadOrder.summary(missing, late), 15, ui.gold),
                 new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.leftMargin = ui.dp(gap());
-            warning.addView(ui.tap("Turn off plugins with missing masters", true, ui.editable(), this::turnOffMissing), lp);
+            warning.addView(missing > 0
+                ? ui.tap("Turn off plugins with missing masters", true, ui.editable(), this::turnOffMissing)
+                : ui.tap("Sort masters first", true, ui.editable(), this::sortMasters), lp);
             ui.add(box, warning);
+        }
+        // Always offered, not only once something is broken: a load order a mod manager wrote
+        // can be valid and still have every master in a place the game would not choose.
+        if (haveGame && (problems.length() == 0 || late == 0)) {
+            ui.add(box, ui.tap("Sort masters first", false, ui.editable(), this::sortMasters));
         }
         int count = items.length();
         int wanted = compact.pluginColumns(widthDp());
@@ -607,29 +616,37 @@ final class OdinLauncher {
         return masterProblems;
     }
 
-    /** What one plugin is missing, as its own row says it; empty when it is not missing any. */
+    /** One list of master names out of a problem: the masters nothing loads, or the late ones. */
+    private static String[] masters(JSONObject problem, String key) {
+        JSONArray list = problem == null ? null : problem.optJSONArray(key);
+        String[] names = new String[list == null ? 0 : list.length()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = list.optString(i);
+        }
+        return names;
+    }
+
+    /** How many of the problems carry masters under {@code key} ("missing" or "after"). */
+    private static int howMany(JSONArray problems, String key) {
+        int count = 0;
+        for (int i = 0; i < problems.length(); i++) {
+            if (masters(problems.optJSONObject(i), key).length > 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** What one plugin's masters cost it, as its own row says it; empty when it can load. */
     private static String needs(JSONArray problems, String plugin) {
         for (int i = 0; i < problems.length(); i++) {
             JSONObject problem = problems.optJSONObject(i);
             if (problem == null || !plugin.equals(problem.optString("plugin"))) {
                 continue;
             }
-            JSONArray missing = problem.optJSONArray("missing");
-            StringBuilder said = new StringBuilder("needs ");
-            for (int j = 0; missing != null && j < missing.length(); j++) {
-                said.append(j == 0 ? "" : ", ").append(missing.optString(j));
-            }
-            said.append(missing != null && missing.length() == 1 ? ", which is not loaded" : ", which are not loaded");
-            return said.toString();
+            return OdinLoadOrder.needs(masters(problem, "missing"), masters(problem, "after"));
         }
         return "";
-    }
-
-    /** The line above the load order: how many plugins cannot load, and why that stops a start. */
-    private static String missingSummary(JSONArray problems) {
-        int count = problems.length();
-        return (count == 1 ? "1 plugin names a master" : count + " plugins name masters")
-            + " that is not in the load order or is turned off. The game cannot start until that is settled.";
     }
 
     /** The one tap: every plugin with a missing master goes off, and so do any left broken. */
@@ -655,31 +672,59 @@ final class OdinLauncher {
     }
 
     /**
+     * The other one tap: every master above the plugins built on it, in the game's own order
+     * for the official ones and in the player's order for the rest (crate::odin::order).
+     */
+    private void sortMasters() {
+        try {
+            JSONObject answer = (JSONObject) ui.send("odin", "ask", ask("sort_masters"));
+            JSONArray left = answer.optJSONArray("left");
+            String[] lines = new String[left == null ? 0 : left.length()];
+            for (int i = 0; i < lines.length; i++) {
+                lines[i] = left.optString(i);
+            }
+            masterProblems = null;
+            ui.refresh(false, false, OdinLoadOrder.sorted(answer.optInt("moved", 0), lines));
+        } catch (IOException | JSONException | ClassCastException e) {
+            ui.message(said(e, "The load order could not be sorted."));
+        }
+    }
+
+    /**
      * A start the launcher refused. When the load order is what refused it, the player is
      * shown which plugin wants what and offered the one tap that clears it, rather than a
      * status line under the fold. Anything else is upstream's own refusal, untouched.
+     *
+     * <p>Which tap that is depends on the fault: a master that is merely in the wrong place is
+     * moved (Fix load order), one that is not loaded at all can only be turned off. A load
+     * order with both faults is offered both buttons, the move first, because it keeps the mod.
      */
     boolean startRefused(String error) {
         JSONArray problems = missingMasters();
         if (problems.length() == 0) {
             return false;
         }
-        StringBuilder said = new StringBuilder();
+        int missing = howMany(problems, "missing");
+        int late = howMany(problems, "after");
+        String[] lines = new String[problems.length()];
         for (int i = 0; i < problems.length(); i++) {
             JSONObject problem = problems.optJSONObject(i);
-            if (problem == null) {
-                continue;
-            }
-            String plugin = problem.optString("plugin");
-            said.append(plugin).append(" ").append(needs(problems, plugin)).append("\n");
+            String plugin = problem == null ? "" : problem.optString("plugin");
+            lines[i] = plugin + " " + needs(problems, plugin);
         }
-        new AlertDialog.Builder(activity)
-            .setTitle("The load order is missing masters")
-            .setMessage(said + "\nA plugin whose master is not loaded takes the game down in the load, so this start was"
-                + " refused. Turning those plugins off leaves the rest of the load order as it is.")
-            .setPositiveButton("Turn them off", (dialog, which) -> turnOffMissing())
-            .setNegativeButton("Not now", null)
-            .show();
+        AlertDialog.Builder dialog = new AlertDialog.Builder(activity)
+            .setTitle(OdinLoadOrder.title(missing, late))
+            .setMessage(OdinLoadOrder.refusal(lines, missing, late))
+            .setNegativeButton("Not now", null);
+        if (late > 0) {
+            dialog.setPositiveButton("Fix load order", (which, button) -> sortMasters());
+            if (missing > 0) {
+                dialog.setNeutralButton("Turn them off", (which, button) -> turnOffMissing());
+            }
+        } else {
+            dialog.setPositiveButton("Turn them off", (which, button) -> turnOffMissing());
+        }
+        dialog.show();
         ui.refresh(false, false, error);
         return true;
     }
