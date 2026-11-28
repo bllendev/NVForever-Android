@@ -69,9 +69,12 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// The masters an enabled plugin names and the load order does not load, which is what a
-/// start is refused for (`mobile::Request::Start`).
+/// The masters an enabled plugin names that the load order does not load first, which is
+/// what a start is refused for (`mobile::Request::Start`).
 pub mod masters;
+
+/// Sort masters first: the load order with every master above the plugins built on it.
+pub mod order;
 
 /// The file naming the game folder to read in place, beside the engine home in the app's
 /// private files directory. Keep the name the same as `OdinFork.DATA_PATH`.
@@ -368,6 +371,9 @@ pub enum Ask {
     Masters,
     /// Turn off every plugin with a missing master, which is the launcher's one tap.
     TurnOffMissing,
+    /// Put every master above the plugins built on it, which is the Mods page's Sort
+    /// masters first and the refused start's Fix load order ([`order`]).
+    SortMasters,
 }
 
 /// Answers an [`Ask`]. Errors are what the launcher shows the player, so they are sentences.
@@ -381,6 +387,7 @@ pub fn handle(home: &Path, ask: Ask) -> Result<Value, String> {
         Ask::Saves => Ok(saves(home)),
         Ask::Masters => Ok(masters::as_json(home)),
         Ask::TurnOffMissing => masters::turn_off(home).map(|off| json!({"turnedOff": off})),
+        Ask::SortMasters => order::sort_home(home).map(|s| json!({"moved": s.moved, "left": s.left})),
     }
 }
 
