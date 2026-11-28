@@ -105,6 +105,13 @@ final class OdinLauncher {
     /** This render's missing masters, read once per render (crate::odin::masters). */
     private JSONArray masterProblems;
 
+    /** This render's LOOT rules: whether they are here, how old, and whether a sort can be
+     * taken back (crate::odin::loot). Read once per render, like the masters. */
+    private JSONObject lootState;
+
+    /** Whether an Auto sort is running on its own thread, which greys its rows while it is. */
+    private boolean autoSorting;
+
     OdinLauncher(LauncherActivity activity, MobileLauncher ui) {
         this.activity = activity;
         this.ui = ui;
@@ -540,6 +547,7 @@ final class OdinLauncher {
         if (haveGame && (problems.length() == 0 || late == 0)) {
             ui.add(box, ui.tap("Sort masters first", false, ui.editable(), this::sortMasters));
         }
+        lootRows(box, haveGame);
         int count = items.length();
         int wanted = compact.pluginColumns(widthDp());
         int first = OdinCompact.firstColumn(count, wanted);
@@ -692,9 +700,190 @@ final class OdinLauncher {
                 lines[i] = left.optString(i);
             }
             masterProblems = null;
+            // That sort kept the order it replaced too, so Undo last sort is now offered.
+            lootState = null;
             ui.refresh(false, false, OdinLoadOrder.sorted(answer.optInt("moved", 0), lines));
         } catch (IOException | JSONException | ClassCastException e) {
             ui.message(said(e, "The load order could not be sorted."));
+        }
+    }
+
+    // ---- Auto sort (LOOT rules) ------------------------------------------------------
+
+    /** This render's LOOT rules, read once (crate::odin::loot). */
+    private JSONObject lootRules() {
+        if (lootState == null) {
+            try {
+                lootState = (JSONObject) ui.send("odin", "ask", ask("loot_state"));
+            } catch (IOException | JSONException | ClassCastException e) {
+                lootState = new JSONObject();
+            }
+        }
+        return lootState;
+    }
+
+    /**
+     * The Mods page's Auto sort rows, under Sort masters first: the sort itself, the tap that
+     * fetches LOOT's rules again, the line saying how old they are, and the way back from the
+     * last sort.
+     *
+     * <p>Auto sort reads the plugins and LOOT's rules, which takes longer than a frame, so it
+     * runs on a thread of its own and its rows are greyed while it does (upstream's own
+     * pattern for the update check). Nothing is written until the sheet it raises is answered.
+     */
+    private void lootRows(LinearLayout box, boolean haveGame) {
+        if (!haveGame) {
+            return;
+        }
+        JSONObject rules = lootRules();
+        boolean have = rules.optBoolean("have", false);
+        boolean can = ui.editable() && !autoSorting;
+        pair(box,
+            ui.tap(OdinLoadOrder.autoSortLabel(), false, can, () -> autoSort(false)),
+            ui.tap(OdinLoadOrder.updateLabel(have), false, can, () -> autoSort(true)));
+        ui.add(box, ui.label(autoSorting
+            ? "Sorting with LOOT's rules…"
+            : OdinLoadOrder.rulesLine(have, rules.optInt("ageDays", 0), rules.optString("date", ""),
+                rules.optBoolean("stale", true)), compact.on ? 13 : 14, ui.weak));
+        if (rules.optBoolean("canUndo", false)) {
+            ui.add(box, ui.tap(OdinLoadOrder.undoLabel(), false, can, this::undoSort));
+        }
+    }
+
+    /** The lines a plan carries that are not moves: why the rules were not used, what they
+     * could not be used for, and what the masters pass could not settle. */
+    private static String[] planNotes(JSONObject plan) {
+        JSONArray skipped = plan.optJSONArray("skipped");
+        JSONArray left = plan.optJSONArray("left");
+        int count = (skipped == null ? 0 : skipped.length()) + (left == null ? 0 : left.length());
+        String note = plan.optString("note", "");
+        String[] notes = new String[count + (note.isEmpty() ? 0 : 1)];
+        int at = 0;
+        if (!note.isEmpty()) {
+            notes[at++] = note;
+        }
+        for (JSONArray list : new JSONArray[] { skipped, left }) {
+            for (int i = 0; list != null && i < list.length(); i++) {
+                notes[at++] = list.optString(i);
+            }
+        }
+        return notes;
+    }
+
+    /**
+     * Work out what Auto sort would do, on a thread of its own, then ask.
+     *
+     * <p>{@code update} fetches LOOT's rules whatever their age, which is Update rules. A plain
+     * tap fetches only when there are none or they are a week old, and falls back to the copy
+     * on the device, or to the masters-first sort, saying which it used either way.
+     */
+    private void autoSort(boolean update) {
+        if (autoSorting) {
+            return;
+        }
+        autoSorting = true;
+        ui.message(update ? "Fetching LOOT's rules…" : "Reading LOOT's rules…");
+        ui.render();
+        new Thread(() -> {
+            try {
+                JSONObject request = ask("loot_plan");
+                request.put("update", update);
+                JSONObject plan = (JSONObject) ui.send("odin", "ask", request);
+                activity.runOnUiThread(() -> {
+                    autoSorting = false;
+                    if (activity.isDestroyed()) {
+                        return;
+                    }
+                    confirmAutoSort(plan);
+                });
+            } catch (IOException | JSONException | ClassCastException e) {
+                activity.runOnUiThread(() -> {
+                    autoSorting = false;
+                    if (activity.isDestroyed()) {
+                        return;
+                    }
+                    lootState = null;
+                    ui.refresh(false, false, said(e, "The load order could not be sorted with LOOT's rules."));
+                });
+            }
+        }, "nvf-loot-plan").start();
+    }
+
+    /**
+     * The sheet that asks before a plan is written: how many plugins move, the first of them
+     * by name, where the rules came from, and anything the sort could not do with them. A plan
+     * that moves nothing is reported rather than asked about.
+     */
+    private void confirmAutoSort(JSONObject plan) {
+        String[] notes = planNotes(plan);
+        int moved = plan.optInt("moved", 0);
+        lootState = null;
+        if (moved == 0) {
+            ui.refresh(false, false, OdinLoadOrder.autoSorted(0, notes));
+            return;
+        }
+        JSONArray moves = plan.optJSONArray("moves");
+        String[] lines = new String[moves == null ? 0 : moves.length()];
+        for (int i = 0; i < lines.length; i++) {
+            JSONObject move = moves.optJSONObject(i);
+            lines[i] = move == null ? "" : OdinLoadOrder.move(move.optString("name"),
+                move.optInt("from"), move.optInt("to"));
+        }
+        new AlertDialog.Builder(activity)
+            .setTitle(OdinLoadOrder.planTitle(moved))
+            .setMessage(OdinLoadOrder.planBody(lines,
+                OdinLoadOrder.rulesSource(plan.optString("source", "")), notes))
+            .setPositiveButton("Sort", (dialog, which) -> applyAutoSort(plan, notes))
+            .setNegativeButton("Leave it", null)
+            .show();
+        ui.refresh(false, false, "");
+    }
+
+    /** Write the plan the sheet showed, and nothing else: the order it carries is the order
+     * that is written, so the sheet and the file can never disagree. */
+    private void applyAutoSort(JSONObject plan, String[] notes) {
+        JSONArray order = plan.optJSONArray("order");
+        if (order == null) {
+            ui.message("That sort had no load order to write.");
+            return;
+        }
+        autoSorting = true;
+        ui.message("Writing the load order…");
+        new Thread(() -> {
+            try {
+                JSONObject request = ask("loot_sort");
+                request.put("order", order);
+                JSONObject done = (JSONObject) ui.send("odin", "ask", request);
+                activity.runOnUiThread(() -> {
+                    autoSorting = false;
+                    if (activity.isDestroyed()) {
+                        return;
+                    }
+                    masterProblems = null;
+                    lootState = null;
+                    ui.refresh(false, false, OdinLoadOrder.autoSorted(done.optInt("moved", 0), notes));
+                });
+            } catch (IOException | JSONException | ClassCastException e) {
+                activity.runOnUiThread(() -> {
+                    autoSorting = false;
+                    if (activity.isDestroyed()) {
+                        return;
+                    }
+                    ui.refresh(false, false, said(e, "That load order could not be written."));
+                });
+            }
+        }, "nvf-loot-sort").start();
+    }
+
+    /** Put the load order back as it was before the last sort, which is one file copy. */
+    private void undoSort() {
+        try {
+            JSONObject done = (JSONObject) ui.send("odin", "ask", ask("undo_sort"));
+            masterProblems = null;
+            lootState = null;
+            ui.refresh(false, false, OdinLoadOrder.undone(done.optInt("plugins", 0)));
+        } catch (IOException | JSONException | ClassCastException e) {
+            ui.message(said(e, "The load order before the last sort could not be put back."));
         }
     }
 
@@ -1048,6 +1237,7 @@ final class OdinLauncher {
         columns = null;
         columnNext = 0;
         masterProblems = null;
+        lootState = null;
         // Home and Settings are lists of cards, so compact they are dealt into columns and
         // the page that was four rows long becomes one screen. The Mods page is a load order:
         // it keeps its own column, and its rows are slim instead (pluginRows).
