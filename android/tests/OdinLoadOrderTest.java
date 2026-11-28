@@ -85,6 +85,96 @@ public final class OdinLoadOrderTest {
         yes(left.startsWith("Moved 2 plugins. Orphan.esp names Gone.esm"), left);
     }
 
+    /** The Auto sort rows: their labels, and the line that says how old the rules are. */
+    private static void theAutoSortRows() {
+        same(OdinLoadOrder.autoSortLabel(), "Auto sort (LOOT rules)", "the row beside Sort masters first");
+        same(OdinLoadOrder.updateLabel(true), "Update rules", "with rules on the device");
+        same(OdinLoadOrder.updateLabel(false), "Get LOOT rules", "without");
+        same(OdinLoadOrder.undoLabel(), "Undo last sort", "and the way back");
+
+        String none = OdinLoadOrder.rulesLine(false, 0, "", true);
+        yes(none.startsWith("No LOOT rules on this device yet."), none);
+        yes(none.contains("the first time you tap it"), none);
+
+        same(OdinLoadOrder.rulesLine(true, 0, "2026-11-28", false),
+            "LOOT rules fetched today (2026-11-28).", "fetched this morning");
+        same(OdinLoadOrder.rulesLine(true, 1, "2026-11-27", false),
+            "LOOT rules fetched yesterday (2026-11-27).", "yesterday");
+        same(OdinLoadOrder.rulesLine(true, 3, "2026-11-25", false),
+            "LOOT rules fetched 3 days ago (2026-11-25).", "this week");
+        same(OdinLoadOrder.rulesLine(true, 9, "2026-11-19", true),
+            "LOOT rules fetched 9 days ago (2026-11-19). Auto sort fetches them again.",
+            "old enough to fetch again");
+        same(OdinLoadOrder.rulesLine(true, 2, "", false), "LOOT rules fetched 2 days ago.",
+            "a date that could not be read is left out rather than shown empty");
+
+        String source = OdinLoadOrder.rulesSource("LOOT's Fallout: New Vegas masterlist, CC BY-NC-SA 4.0");
+        yes(source.startsWith("Rules: LOOT's Fallout: New Vegas masterlist"), source);
+        yes(source.contains("kept in this app only"), source);
+        same(OdinLoadOrder.rulesSource(""), "", "no source, no line");
+    }
+
+    /** The sheet that asks before anything is written. */
+    private static void theConfirmSheet() {
+        same(OdinLoadOrder.planTitle(12), "Auto sort moves 12 plugins", "the owner's list");
+        same(OdinLoadOrder.planTitle(1), "Auto sort moves 1 plugin", "one of them");
+        same(OdinLoadOrder.planTitle(0), "Nothing needs moving", "a list already sorted");
+
+        same(OdinLoadOrder.move("YUP - Base Game + All DLC.esm", 20, 11),
+            "YUP - Base Game + All DLC.esm: 20 to 11", "one line of the list");
+
+        String[] twelve = new String[12];
+        for (int i = 0; i < twelve.length; i++) {
+            twelve[i] = OdinLoadOrder.move("Mod" + i + ".esp", i + 2, i + 1);
+        }
+        String body = OdinLoadOrder.planBody(twelve, OdinLoadOrder.rulesSource("LOOT v0.29"),
+            new String[] { "2 plugins were moved again after that." });
+        yes(body.startsWith("Mod0.esp: 2 to 1\n"), body);
+        yes(body.contains("Mod9.esp: 11 to 10\n"), "ten moves are shown: " + body);
+        yes(!body.contains("Mod10.esp"), "and the rest are counted, not listed: " + body);
+        yes(body.contains("and 2 plugins more."), body);
+        yes(body.contains("2 plugins were moved again after that."), body);
+        yes(body.contains("Rules: LOOT v0.29"), body);
+
+        String few = OdinLoadOrder.planBody(new String[] { "A.esp: 2 to 1" }, "", NONE);
+        same(few, "A.esp: 2 to 1\n", "one move, no notes and no source");
+        yes(!few.contains("more"), "nothing is counted when everything is shown: " + few);
+
+        String nothing = OdinLoadOrder.planBody(NONE, "", NONE);
+        yes(nothing.startsWith("Every plugin is already where LOOT's rules put it."), nothing);
+    }
+
+    /** What the page says after an auto sort, and after it is taken back. */
+    private static void afterTheAutoSort() {
+        String said = OdinLoadOrder.autoSorted(12, NONE);
+        yes(said.startsWith("Moved 12 plugins with LOOT's rules."), said);
+        yes(said.contains("Undo last sort puts it back."), said);
+        yes(OdinLoadOrder.autoSorted(0, NONE).startsWith("Nothing needed moving"), "already sorted");
+        yes(OdinLoadOrder.autoSorted(3, new String[] { "", "A note." }).endsWith("A note."),
+            "an empty note adds no stray space");
+        same(OdinLoadOrder.undone(20), "Put back the load order from before the last sort, 20 plugins.",
+            "the way back");
+        same(OdinLoadOrder.undone(1), "Put back the load order from before the last sort, 1 plugin.", "one");
+    }
+
+    /** No sentence this file draws uses a dash the owner's screen cannot show well. */
+    private static void noLongDashes() {
+        String[] every = {
+            OdinLoadOrder.autoSortLabel(), OdinLoadOrder.updateLabel(true), OdinLoadOrder.updateLabel(false),
+            OdinLoadOrder.undoLabel(), OdinLoadOrder.rulesLine(false, 0, "", true),
+            OdinLoadOrder.rulesLine(true, 4, "2026-11-24", true), OdinLoadOrder.rulesSource("LOOT v0.29"),
+            OdinLoadOrder.planTitle(3), OdinLoadOrder.planBody(new String[] { "A.esp: 2 to 1" }, "", NONE),
+            OdinLoadOrder.autoSorted(3, NONE), OdinLoadOrder.undone(3),
+            OdinLoadOrder.summary(1, 1), OdinLoadOrder.title(1, 1),
+            OdinLoadOrder.refusal(new String[] { "A.esp needs B.esm" }, 1, 1), OdinLoadOrder.sorted(2, NONE),
+            OdinLoadOrder.needs(new String[] { "A.esm" }, new String[] { "B.esm" }),
+        };
+        for (String said : every) {
+            yes(said.indexOf('—') < 0, "an em dash in: " + said);
+            yes(said.indexOf('–') < 0, "an en dash in: " + said);
+        }
+    }
+
     /** The counts a sentence is built from. */
     private static void theCounts() {
         same(OdinLoadOrder.count(0), "0 plugins", "none");
@@ -99,6 +189,10 @@ public final class OdinLoadOrderTest {
         theLineAboveTheList();
         theDialog();
         afterTheSort();
+        theAutoSortRows();
+        theConfirmSheet();
+        afterTheAutoSort();
+        noLongDashes();
         theCounts();
         System.out.println("OdinLoadOrderTest: " + checks + " checks passed");
     }

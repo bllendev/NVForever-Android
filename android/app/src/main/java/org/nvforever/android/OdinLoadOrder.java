@@ -19,6 +19,9 @@ package org.nvforever.android;
  * {@code android/tests/OdinLoadOrderTest.java} on a plain JDK, as the fork's workflow runs it.
  */
 final class OdinLoadOrder {
+    /** How many moves the confirm sheet lists before it says how many more there are. */
+    static final int SHOWN = 10;
+
     private OdinLoadOrder() {
     }
 
@@ -121,5 +124,106 @@ final class OdinLoadOrder {
             said.append(" ").append(line);
         }
         return said.toString();
+    }
+
+    // ---- Auto sort (LOOT rules) ------------------------------------------------------
+    //
+    // The second sort: LOOT's own rules for Fallout: New Vegas, which know what no plugin's
+    // header says (crate::odin::loot). Everything below is words only, so a plain JDK checks
+    // every sentence the sheet and the rows show.
+
+    /** The row that starts it. */
+    static String autoSortLabel() {
+        return "Auto sort (LOOT rules)";
+    }
+
+    /** The row that fetches LOOT's rules again on purpose. */
+    static String updateLabel(boolean have) {
+        return have ? "Update rules" : "Get LOOT rules";
+    }
+
+    /** The row that puts the load order back as it was before the last sort. */
+    static String undoLabel() {
+        return "Undo last sort";
+    }
+
+    /**
+     * The line under the Auto sort row: whether this device has LOOT's rules, how old they
+     * are, and whether the next tap will fetch them again.
+     *
+     * <p>{@code ageDays} is only read when {@code have}.
+     */
+    static String rulesLine(boolean have, int ageDays, String date, boolean stale) {
+        if (!have) {
+            return "No LOOT rules on this device yet. Auto sort fetches them the first time you tap it.";
+        }
+        String when = ageDays <= 0 ? "today"
+            : ageDays == 1 ? "yesterday"
+            : ageDays + " days ago";
+        String said = "LOOT rules fetched " + when + (date.isEmpty() ? "" : " (" + date + ")") + ".";
+        return stale ? said + " Auto sort fetches them again." : said;
+    }
+
+    /** Where the rules came from, which the sheet shows above its buttons. */
+    static String rulesSource(String source) {
+        return source.isEmpty() ? "" : "Rules: " + source + ". Downloaded by you, kept in this app only.";
+    }
+
+    /** One plugin's move, as the sheet lists it. */
+    static String move(String name, int from, int to) {
+        return name + ": " + from + " to " + to;
+    }
+
+    /** What the sheet that asks before anything is written is headed. */
+    static String planTitle(int moved) {
+        return moved == 0 ? "Nothing needs moving" : "Auto sort moves " + count(moved);
+    }
+
+    /**
+     * The sheet's body: the first {@link #SHOWN} moves, how many more there are, where the
+     * rules came from, and anything the sort could not do with them.
+     *
+     * <p>{@code moves} are already in their new order, so reading down the list reads down
+     * the load order that would be written.
+     */
+    static String planBody(String[] moves, String rules, String[] notes) {
+        StringBuilder said = new StringBuilder();
+        if (moves.length == 0) {
+            said.append("Every plugin is already where LOOT's rules put it.\n");
+        }
+        for (int i = 0; i < moves.length && i < SHOWN; i++) {
+            said.append(moves[i]).append("\n");
+        }
+        int more = moves.length - SHOWN;
+        if (more > 0) {
+            said.append("and ").append(count(more)).append(" more.\n");
+        }
+        for (String note : notes) {
+            if (!note.isEmpty()) {
+                said.append("\n").append(note);
+            }
+        }
+        if (!rules.isEmpty()) {
+            said.append("\n\n").append(rules);
+        }
+        return said.toString();
+    }
+
+    /** What the page says once an auto sort has been written. */
+    static String autoSorted(int moved, String[] notes) {
+        StringBuilder said = new StringBuilder(moved == 0
+            ? "Nothing needed moving: the load order already matches LOOT's rules."
+            : "Moved " + count(moved) + " with LOOT's rules. Undo last sort puts it back.");
+        for (String note : notes) {
+            if (!note.isEmpty()) {
+                said.append(" ").append(note);
+            }
+        }
+        return said.toString();
+    }
+
+    /** What the page says once a sort has been taken back. */
+    static String undone(int plugins) {
+        return "Put back the load order from before the last sort, " + count(plugins) + ".";
     }
 }
