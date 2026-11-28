@@ -52,6 +52,7 @@ Everything, including every part the fork used to have of its own:
 | the compact density on a handheld | `OdinCompact.java`, `OdinLauncher` (the card columns, the slim plugin rows) | upstream draws for a phone held upright: four rows fill the Odin's screen and everything else is under the fold ("the menu is too bulky and shows very little", 2026-11-27) |
 | missing masters, and the one tap that clears them | `crates/nvf-launcher/src/odin/masters.rs`, `OdinLauncher` | a plugin whose master is not loaded takes the game down in the load, which is what the owner's mods did; the start is refused instead |
 | a master that loads after its plugin, and Sort masters first | `crates/nvf-launcher/src/odin/{masters,order}.rs`, `OdinLoadOrder.java`, `OdinLauncher` | the owner's load order of 2026-11-28 had the DLC masters under thirty mod `.esm` files that need them: every master enabled, so the missing-master check passed, and the engine then left 31 plugins out (YUP among them) and the game started looking fine without them. That is now the same refusal, with one tap that sorts rather than turning mods off |
+| Auto sort (LOOT rules), and Undo last sort | `crates/nvf-launcher/src/odin/loot.rs`, `odin/order.rs` (`write_order`, `undo`), `OdinLoadOrder.java`, `OdinLauncher` | Sort masters first can only read what a plugin's own header says. A patch that has to load after the mod it patches, two mods that edit the same cell, a flora overhaul that has to load last: none of that is in any header, and LOOT's masterlist is where it is written. This is LOOT's own sorting library (`libloot`) over LOOT's own masterlist, with the masters-first rules still having the last word, so the rules can choose between loadable orders and never make an unloadable one |
 | the plugins the engine left out at the last start | `crates/nvf-launcher/src/odin.rs` (`left_out_note`), `OdinLauncher` | the engine leaves a plugin it cannot load out and goes on playing, so a mod can be silently absent for a whole playthrough; Home and the debug report say how many |
 | the start log | `engine/nvforever/src/odin/start_log.rs`, `DebugReport.java` | a start the engine refuses returns before the run log is open, so Export debug log had nothing at all to export |
 
@@ -85,6 +86,7 @@ one of them is a line a rebase can conflict on. So:
   `android/.../OdinCrashTests.java`, `android/.../OdinAdvanced.java`, `android/.../GpuDrivers.java`,
   `android/.../OdinCompact.java`, `android/.../OdinLoadOrder.java`,
   `crates/nvf-launcher/src/odin/masters.rs`, `crates/nvf-launcher/src/odin/order.rs`,
+  `crates/nvf-launcher/src/odin/loot.rs`,
   `engine/nvforever/src/odin/start_log.rs`,
   `android/app/src/main/cpp/CMakeLists.txt`, `android/tests/*Test.java` (the fork's),
   `tools/android/tests/test_fork.py`, `.github/workflows/fork-android.yml`;
@@ -118,7 +120,8 @@ conflicts on.
 | `engine/nvf-play/src/tweaks.rs` | 4 blocks | `hide_hud_keeps_quick_loot`: the field, its default, its `switch!` row and the `HudHidden` term it feeds |
 | `engine/nvf-android/Cargo.toml` | 1 block | the `odin-mimalloc` feature passed through to `nvforever` |
 | `crates/nvf-launcher/src/lib.rs` | 1 | `pub mod odin;` |
-| `crates/nvf-launcher/src/mobile.rs` | 7 blocks | `odin::adopt(home)` at the top of `request`; four fork fields in `State` (the last of them `odin::left_out_note`); `Request::Odin` and its arm; `Request::Start`'s `save` field and `odin::chosen_save`; `odin::masters::refuse_start` in the same arm; `REPO_DOWNLOADS` is `odin::DOWNLOADS`; `odin::apk_for_this_app` in the asset filter |
+| `crates/nvf-launcher/src/mobile.rs` | 7 blocks | `odin::adopt(home)` at the top of `request`; four fork fields in `State` (the last of them `odin::left_out_note`); `Request::Odin` and its arm (which passes upstream's own `get` through, so Auto sort fetches LOOT's rules with `MobileLauncher.getHttps` and nothing here opens a socket); `Request::Start`'s `save` field and `odin::chosen_save`; `odin::masters::refuse_start` in the same arm; `REPO_DOWNLOADS` is `odin::DOWNLOADS`; `odin::apk_for_this_app` in the asset filter |
+| `crates/nvf-launcher/Cargo.toml` | 2 blocks | the optional `libloot` and `dep:libloot` on the `mobile` feature, so Auto sort's dependency tree is the Android build's only (LOOT's sorting library, GPL-3.0-or-later, pure Rust) |
 | `android/.../MobileLauncher.java` | 12 words, 18 lines | `OdinFork.home`; upstream's builders, palette and pages stop being `private`; the `odin` field; one call per page, the focus ring, the two render hooks and `OdinAdvanced.attach` on the build line; every size in `label`, `tap`, `space`, `add`, `addBar`, `card`, the header and the save preview goes through `OdinCompact`; `card` adds into `odin.cardParent`, a settings heading into `odin.heading`; the plugin loop and the start refusal are one call each |
 | `android/.../LauncherActivity.java` | 4 blocks | `OdinFork.home` twice, `OdinStorage.promptIfNeeded`, the three key and motion overrides, the export and driver-zip results, the save a start loads |
 | `crates/nvf-launcher/src/news.rs` | 1 | `RELEASES` is `odin::RELEASES` |
@@ -210,6 +213,40 @@ where upstream adds tests of its own without meeting them.
 - **Nothing is ever written into the game folder.** The game files are opened read-only and the
   home is in private app storage, so `fnv_install::check_separation` can never be broken by the
   player's choice.
+
+## LOOT's rules, and why no byte of them is in the APK
+
+Auto sort (LOOT rules) is two separate things with two separate licences, and the difference
+matters:
+
+- **`libloot`**, LOOT's own sorting library, as the Rust crate of that name (0.29,
+  GPL-3.0-or-later, which is this project's licence). It is an ordinary dependency: it is in
+  `Cargo.lock`, it is listed in the APK's `THIRD-PARTY-LICENSES.txt` like every other crate,
+  and it is pure Rust, so it cross-compiles to `aarch64-linux-android` with the NDK's linker
+  and needs no C or C++ toolchain. The masterlist's YAML, the groups graph, the
+  `after`/`req`/`inc` rules and the conditions in them are all read by that crate. Nothing in
+  this fork parses a line of LOOT metadata or reimplements its sort.
+- **The masterlist itself** (`github.com/loot/falloutnv`, branch `v0.29`) and the prelude it
+  shares (`github.com/loot/prelude`), which are **CC BY-NC-SA 4.0**: share-alike, and
+  **non-commercial**. That is not compatible with GPL-3.0-or-later and it is not ours to
+  redistribute. So:
+  - no copy of either file is in this repository or in either APK;
+  - the player's own tap downloads them, over HTTPS, into
+    `<internal files>/NVForever/cache/loot/`, which is private app storage and goes when the
+    app does. What is on the device is the player's own copy of a public document;
+  - the sheet that asks before anything is written names the document, its repository, its
+    branch, its licence and the day it was fetched;
+  - a tap more than 7 days later fetches it again; Update rules fetches whatever its age;
+  - with no network and no copy on the device, the sort falls back to Sort masters first and
+    says in one line that it did.
+  - the one test that reads the real masterlist is `#[ignore]`d and takes its path from
+    `NVF_LOOT_MASTERLIST` / `NVF_LOOT_PRELUDE`, so no check ever needs that file in the tree.
+
+The masters-first rules are a **hard constraint** on top of whatever the rules say
+(`odin::order::sorted` runs last, over LOOT's proposed order). A masterlist rule can choose
+between orders the engine can load; it can never produce one the engine would silently drop
+plugins out of, which is the whole reason the Mods page has these rows at all. When the masters
+pass has to overrule the rules, the sheet says how many plugins it moved again.
 
 ## Debug and release
 
