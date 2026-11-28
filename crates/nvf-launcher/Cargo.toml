@@ -17,7 +17,9 @@ desktop = [
     "dep:egui_commonmark", "dep:ureq", "dep:sha2", "dep:zip", "dep:tar", "dep:flate2",
     "dep:rfd", "dep:windows-sys", "dep:winresource",
 ]
-mobile = []
+# The Android fork's Auto sort (LOOT rules) is the only caller of libloot, so the desktop
+# launcher's dependency tree is unchanged (crate::odin::loot, docs/fork.md).
+mobile = ["dep:libloot"]
 
 # #4592: unsafe code only where the launcher calls Win32 (display.rs `monitors`, dlss.rs
 # `gpu_names`, each allowed there), and every unsafe block says why it is sound.
@@ -62,6 +64,12 @@ sha2 = { version = "0.10", optional = true }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 tar = { version = "0.4", default-features = false, optional = true }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"], optional = true }
+# LOOT's own sorting library, the Rust rewrite (crate::odin::loot, docs/fork.md): the fork's
+# Auto sort (LOOT rules) on the Android Mods page is LOOT's graph, not an imitation of it.
+# GPL-3.0-or-later, which this project is; pure Rust with no build script, so it cross-compiles
+# to aarch64-linux-android with the NDK linker alone. The masterlist it reads is CC BY-NC-SA and
+# is never bundled: it is downloaded on demand into the app's private files.
+libloot = { version = "0.29", optional = true }
 
 # The game-folder and program pickers, as the game's first start has them. MIT. Windows only:
 # on Linux rfd's portal backend brings zbus/zvariant (unmaintained, RustSec), so the folder
