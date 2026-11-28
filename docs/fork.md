@@ -51,6 +51,8 @@ Everything, including every part the fork used to have of its own:
 | Hide HUD Key: Keep Quick Loot | the `tweak-hide-hud-quick-loot` row | "just the HUD gone but Quick Loot to stay" |
 | the compact density on a handheld | `OdinCompact.java`, `OdinLauncher` (the card columns, the slim plugin rows) | upstream draws for a phone held upright: four rows fill the Odin's screen and everything else is under the fold ("the menu is too bulky and shows very little", 2026-11-27) |
 | missing masters, and the one tap that clears them | `crates/nvf-launcher/src/odin/masters.rs`, `OdinLauncher` | a plugin whose master is not loaded takes the game down in the load, which is what the owner's mods did; the start is refused instead |
+| a master that loads after its plugin, and Sort masters first | `crates/nvf-launcher/src/odin/{masters,order}.rs`, `OdinLoadOrder.java`, `OdinLauncher` | the owner's load order of 2026-11-28 had the DLC masters under thirty mod `.esm` files that need them: every master enabled, so the missing-master check passed, and the engine then left 31 plugins out (YUP among them) and the game started looking fine without them. That is now the same refusal, with one tap that sorts rather than turning mods off |
+| the plugins the engine left out at the last start | `crates/nvf-launcher/src/odin.rs` (`left_out_note`), `OdinLauncher` | the engine leaves a plugin it cannot load out and goes on playing, so a mod can be silently absent for a whole playthrough; Home and the debug report say how many |
 | the start log | `engine/nvforever/src/odin/start_log.rs`, `DebugReport.java` | a start the engine refuses returns before the run log is open, so Export debug log had nothing at all to export |
 
 Phases 2 to 4, with the old stack's commits to port from, are in
@@ -81,7 +83,8 @@ one of them is a line a rebase can conflict on. So:
   `android/.../OdinFork.java`, `android/.../OdinStorage.java`, `android/.../OdinLauncher.java`,
   `android/.../OdinFolderPicker.java`, `android/.../SaveBackup.java`, `android/.../DebugReport.java`,
   `android/.../OdinCrashTests.java`, `android/.../OdinAdvanced.java`, `android/.../GpuDrivers.java`,
-  `android/.../OdinCompact.java`, `crates/nvf-launcher/src/odin/masters.rs`,
+  `android/.../OdinCompact.java`, `android/.../OdinLoadOrder.java`,
+  `crates/nvf-launcher/src/odin/masters.rs`, `crates/nvf-launcher/src/odin/order.rs`,
   `engine/nvforever/src/odin/start_log.rs`,
   `android/app/src/main/cpp/CMakeLists.txt`, `android/tests/*Test.java` (the fork's),
   `tools/android/tests/test_fork.py`, `.github/workflows/fork-android.yml`;
@@ -115,7 +118,7 @@ conflicts on.
 | `engine/nvf-play/src/tweaks.rs` | 4 blocks | `hide_hud_keeps_quick_loot`: the field, its default, its `switch!` row and the `HudHidden` term it feeds |
 | `engine/nvf-android/Cargo.toml` | 1 block | the `odin-mimalloc` feature passed through to `nvforever` |
 | `crates/nvf-launcher/src/lib.rs` | 1 | `pub mod odin;` |
-| `crates/nvf-launcher/src/mobile.rs` | 7 blocks | `odin::adopt(home)` at the top of `request`; three fork fields in `State`; `Request::Odin` and its arm; `Request::Start`'s `save` field and `odin::chosen_save`; `odin::masters::refuse_start` in the same arm; `REPO_DOWNLOADS` is `odin::DOWNLOADS`; `odin::apk_for_this_app` in the asset filter |
+| `crates/nvf-launcher/src/mobile.rs` | 7 blocks | `odin::adopt(home)` at the top of `request`; four fork fields in `State` (the last of them `odin::left_out_note`); `Request::Odin` and its arm; `Request::Start`'s `save` field and `odin::chosen_save`; `odin::masters::refuse_start` in the same arm; `REPO_DOWNLOADS` is `odin::DOWNLOADS`; `odin::apk_for_this_app` in the asset filter |
 | `android/.../MobileLauncher.java` | 12 words, 18 lines | `OdinFork.home`; upstream's builders, palette and pages stop being `private`; the `odin` field; one call per page, the focus ring, the two render hooks and `OdinAdvanced.attach` on the build line; every size in `label`, `tap`, `space`, `add`, `addBar`, `card`, the header and the save preview goes through `OdinCompact`; `card` adds into `odin.cardParent`, a settings heading into `odin.heading`; the plugin loop and the start refusal are one call each |
 | `android/.../LauncherActivity.java` | 4 blocks | `OdinFork.home` twice, `OdinStorage.promptIfNeeded`, the three key and motion overrides, the export and driver-zip results, the save a start loads |
 | `crates/nvf-launcher/src/news.rs` | 1 | `RELEASES` is `odin::RELEASES` |
