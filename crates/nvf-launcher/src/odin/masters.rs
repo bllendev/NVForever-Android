@@ -100,10 +100,14 @@ pub fn problems(entries: &[(String, bool)], data: &Path, mods: Option<&Path>) ->
         .collect()
 }
 
+/// What [`load_order`] reads: the plugins and whether each is on, the game folder, and the
+/// mods folder.
+pub(super) type Order = (Vec<(String, bool)>, GameInstall, PathBuf);
+
 /// The load order this home starts with, the game folder it reads and its mods folder.
 /// `None` when there is no complete game folder, in which case nothing can be judged and the
 /// start is refused for want of a game folder instead.
-pub(super) fn load_order(home: &EngineHome) -> Option<(Vec<(String, bool)>, GameInstall, PathBuf)> {
+pub(super) fn load_order(home: &EngineHome) -> Option<Order> {
     let ini = std::fs::read_to_string(home.config_file()).unwrap_or_default();
     let game = crate::launch::game_from_ini(&ini).filter(|g| g.missing_files().is_empty())?;
     let text = std::fs::read_to_string(home.plugins_file()).unwrap_or_default();
@@ -219,7 +223,7 @@ pub fn turn_off(home: &Path) -> Result<Vec<String>, String> {
     let text = std::fs::read_to_string(engine.plugins_file()).unwrap_or_default();
     let mut list = plugins::PluginList::parse(&text);
     for entry in &mut list.entries {
-        if off.iter().any(|name| *name == entry.name) {
+        if off.contains(&entry.name) {
             entry.active = false;
         }
     }
