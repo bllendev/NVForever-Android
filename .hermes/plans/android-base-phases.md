@@ -25,11 +25,11 @@ on a device that has none, and saying so in the launcher.
 
 - Port from: `75f85cc20` (the old launcher's Data screen and `DataCheck.java`), `d0dc75f38`
   (the engine side, `paths.rs` `data_dir`, `chosen_data_dir`).
-- Build on: `crates/nvf-launcher/src/odin.rs` (`configured_data_dir`, `adopt`) and
-  `OdinStorage` from phase 1.
+- Build on: `crates/nvf-launcher/src/fork.rs` (`configured_data_dir`, `adopt`) and
+  `ForkStorage` from phase 1.
 - Shape: a row on upstream's Game folder page, beside their importer, that asks for all files
   access, lets the player type or pick a folder, validates it with `GameInstall::open` plus
-  `missing_files`, writes `data-path.txt` and re-runs `odin::adopt`. Keep their importer as the
+  `missing_files`, writes `data-path.txt` and re-runs `fork::adopt`. Keep their importer as the
   other choice on the same page.
 - Care: upstream's `removeImport` and their shared preference `imports/active` must not try to
   delete a folder that was never an import (`InstallConfig.ownedImport` already refuses, so
@@ -93,8 +93,8 @@ device still loses its graphics device on upstream's base.
   conflict.
 - The crash-test switches need a home: upstream's Mobile settings tab is the natural one, or
   the fork's own file as before (`nvforever-controls.txt`).
-- `odin/gpu_recorder/` is also where `proc_mem`'s figures used to be printed from; phase 1
-  prints them from `odin/mem_log.rs` instead, so when the recorder arrives, fold the one line
+- `fork/gpu_recorder/` is also where `proc_mem`'s figures used to be printed from; phase 1
+  prints them from `fork/mem_log.rs` instead, so when the recorder arrives, fold the one line
   into its summary and delete `mem_log`.
 - Cost measured on desktop, 2026-11-21, one pair of runs: 9.2 ms a frame with breadcrumbs
   against 8.5 ms without. An order of magnitude, not a measurement.
@@ -104,20 +104,20 @@ device still loses its graphics device on upstream's base.
 Ported onto upstream's base as four commits on `odin/turnip-2`. What changed in the port, and
 what is left:
 
-- the whole engine side is one fork-owned file, `engine/nvforever/src/odin/gpu_driver.rs`:
+- the whole engine side is one fork-owned file, `engine/nvforever/src/fork/gpu_driver.rs`:
   upstream's `nvf-android` is a thin `cdylib` with no `paths` or `validation` module of its
   own, so the driver opening moved into `nvforever` beside the plugin and is called from
   `android::prepare` (one line) with `android::restart` clearing a marker of a run that asked
   for a restart (upstream has no `paths::restart_requested`).
 - the launcher row is a card on upstream's Settings page, Graphics tab, built from
-  `OdinLauncher.settingsRows` (one hook line in `MobileLauncher.settingsPage`), one focusable
+  `ForkLauncher.settingsRows` (one hook line in `MobileLauncher.settingsPage`), one focusable
   row per choice rather than a dialog; `GpuDrivers.java` is plain Java over a `File`, so its
   checks run in the fork's controls job (`android/tests/GpuDriversTest.java`).
 - the Gradle side is Groovy, as planned: `android/app/build.gradle` configures the CMake build
   only when the sources are there.
 - **Not proven: everything NDK.** No Android SDK, NDK or Gradle on the owner's PC, so the
   CMake build of libadrenotools, its packaging and the APK checks are exercised only in CI,
-  and no Turnip build has been opened on the device yet (docs/odin-drivers.md).
+  and no Turnip build has been opened on the device yet (docs/fork-drivers.md).
 
 - Ported from: `fc5c580bc` (the engine side: the private linker namespace, handing wgpu-hal the
   driver's own `vkGetInstanceProcAddr`, the `renderer_starting` marker that falls back to the
@@ -168,7 +168,7 @@ yet.
 **Verdict: partly redundant. Keep 4.1, cut it down, and re-scope it.** Drop the mod-list and
 load-order half entirely. What is left is a smaller job than the M/L this was sized at: a
 profile is a **name, a Data folder and a home folder**, and the plumbing is
-`odin::adopt` taking a chosen home instead of the one constant, plus rows in `OdinLauncher`.
+`fork::adopt` taking a chosen home instead of the one constant, plus rows in `ForkLauncher`.
 Build it so a profile's home is where upstream's `profiles/` folder then lives, so upstream's
 mod profiles nest inside the fork's data profiles rather than competing with them; if upstream
 ever brings its profile rows to `mobile.rs`, that nesting is what keeps both working.
@@ -193,7 +193,7 @@ Ported onto upstream's base as three commits on `odin/p4-wrist`. What was re-pla
 rather than re-applied, and what is left:
 
 - the hooks are listed in docs/fork.md's table, which is now the record of where each one
-  sits; `wrist_screen` is declared from `odin/mod.rs` with a `#[path]` and its plugin goes
+  sits; `wrist_screen` is declared from `fork/mod.rs` with a `#[path]` and its plugin goes
   in from one line in `main.rs`'s play branch (upstream has no `before_run`).
 - **Left as follow-up: a touch trigger of its own.** Upstream's touch controls are a
   `BUTTONS` table in `engine/nvforever/src/touch.rs` indexed by position, with named

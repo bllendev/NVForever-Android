@@ -852,7 +852,7 @@ fn update_terrain_shadows(
     mut images: ResMut<Assets<Image>>,
 ) {
     let now = time.elapsed_secs();
-    crate::odin::gpu_recorder::mark(crate::odin::gpu_recorder::ring::feature::TERRAIN_SHADOWS);
+    crate::fork::gpu_recorder::mark(crate::fork::gpu_recorder::ring::feature::TERRAIN_SHADOWS);
     let producer = &mut *producer;
     // T0 started over (another worldspace, an interior, switched off and on): a published
     // map or a job in flight of the earlier heights describes other terrain. Drop both and
@@ -1008,7 +1008,7 @@ fn produce_terrain_shadows(
     if job.id <= pipe.last_dispatched {
         return;
     }
-    crate::odin::gpu_recorder::mark(crate::odin::gpu_recorder::ring::feature::TERRAIN_SHADOWS_GPU);
+    crate::fork::gpu_recorder::mark(crate::fork::gpu_recorder::ring::feature::TERRAIN_SHADOWS_GPU);
     let id = match pipe.id {
         Some(id) => id,
         None => {

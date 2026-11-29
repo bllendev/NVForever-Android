@@ -176,12 +176,12 @@ impl Plugin for GpuRecorderPlugin {
         fault::report_start(app);
         breadcrumbs::report_start();
         // Android: which allocator this build's allocations go to, and the first reading of
-        // the figures an out-of-memory abort is read back against (`odin::alloc`,
-        // `odin::proc_mem`). Nothing is read or said on any other platform.
+        // the figures an out-of-memory abort is read back against (`fork::alloc`,
+        // `fork::proc_mem`). Nothing is read or said on any other platform.
         #[cfg(target_os = "android")]
         {
-            let mem = crate::odin::proc_mem::sample().map_or_else(String::new, |m| format!("; {}", m.text()));
-            info!("android memory: this build's allocator is {}{mem}", crate::odin::alloc::NAME);
+            let mem = crate::fork::proc_mem::sample().map_or_else(String::new, |m| format!("; {}", m.text()));
+            info!("android memory: this build's allocator is {}{mem}", crate::fork::alloc::NAME);
         }
     }
 }
@@ -275,9 +275,9 @@ fn record(
         // The main memory: one file read, once every SUMMARY_SECS.
         rss_bytes: rss::rss_bytes(),
         // Android only: the mappings against their limit, the allocator's own figures and
-        // the resident set's two parts (`odin::proc_mem`). Two small /proc reads and one
+        // the resident set's two parts (`fork::proc_mem`). Two small /proc reads and one
         // pass over /proc/self/maps, once every SUMMARY_SECS; nothing at all elsewhere.
-        proc_mem: crate::odin::proc_mem::sample(),
+        proc_mem: crate::fork::proc_mem::sample(),
     };
     if let Ok(mut held) = SAMPLED.try_lock() {
         *held = (sampled, Some(std::time::Instant::now()));

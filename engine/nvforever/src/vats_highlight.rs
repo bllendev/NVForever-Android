@@ -193,10 +193,10 @@ pub struct VatsHighlightPlugin;
 
 impl Plugin for VatsHighlightPlugin {
     fn build(&self, app: &mut App) {
-        // The fork's crash test (`odin::crash_tests`, "No V.A.T.S. target outline"): the
+        // The fork's crash test (`fork::crash_tests`, "No V.A.T.S. target outline"): the
         // plugin registers nothing, so there is no mask camera and no mask picture at all.
         // Choosing targets and the V.A.T.S. menu are unchanged.
-        if crate::odin::crash_tests::no_vats_outline() {
+        if crate::fork::crash_tests::no_vats_outline() {
             info!("vats highlight: off (crash test no-vats-outline)");
             return;
         }
@@ -509,7 +509,7 @@ fn view(
 ) {
     let on = st.on.is_some();
     if on {
-        crate::odin::gpu_recorder::mark(crate::odin::gpu_recorder::ring::feature::VATS_MASK);
+        crate::fork::gpu_recorder::mark(crate::fork::gpu_recorder::ring::feature::VATS_MASK);
     }
     let pulse = nvf_play::hud::sight_alpha(real.elapsed_secs());
     let (Ok(window), Ok((eye, projection))) = (windows.single(), player.single()) else { return };

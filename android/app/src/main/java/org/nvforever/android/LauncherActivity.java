@@ -21,9 +21,9 @@ public final class LauncherActivity extends Activity {
     private File pendingInstallApk;
     private static final int PICK_GAME = 1;
     private static final int REQUEST_UNKNOWN_SOURCES = 2;
-    /** The fork's Export debug log, through the system document picker (OdinLauncher). */
-    static final int ODIN_EXPORT_LOG = 3;
-    static final int ODIN_INSTALL_DRIVER = 4;
+    /** The fork's Export debug log, through the system document picker (ForkLauncher). */
+    static final int FORK_EXPORT_LOG = 3;
+    static final int FORK_INSTALL_DRIVER = 4;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -31,8 +31,8 @@ public final class LauncherActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         try {
             // The fork reads the game folder in place, which needs all files access
-            // (OdinStorage); asked for before the launcher reads that folder.
-            OdinStorage.promptIfNeeded(this);
+            // (ForkStorage); asked for before the launcher reads that folder.
+            ForkStorage.promptIfNeeded(this);
             launcher = new MobileLauncher(this);
         } catch (IOException | org.json.JSONException | LinkageError e) {
             new android.app.AlertDialog.Builder(this).setTitle("NVForever launcher")
@@ -54,13 +54,13 @@ public final class LauncherActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); }
     @Override public boolean onKeyDown(int code, android.view.KeyEvent event) {
-        return launcher != null && launcher.odin.key(code, event) || super.onKeyDown(code, event);
+        return launcher != null && launcher.fork.key(code, event) || super.onKeyDown(code, event);
     }
     @Override public boolean onKeyUp(int code, android.view.KeyEvent event) {
-        return launcher != null && launcher.odin.key(code, event) || super.onKeyUp(code, event);
+        return launcher != null && launcher.fork.key(code, event) || super.onKeyUp(code, event);
     }
     @Override public boolean onGenericMotionEvent(android.view.MotionEvent event) {
-        return launcher != null && launcher.odin.motion(event) || super.onGenericMotionEvent(event);
+        return launcher != null && launcher.fork.motion(event) || super.onGenericMotionEvent(event);
     }
     void pickGame() {
         if (busy || runningGame()) return;
@@ -129,12 +129,12 @@ public final class LauncherActivity extends Activity {
             }
             return;
         }
-        if (request == ODIN_EXPORT_LOG) {
-            launcher.odin.exportTo(result == RESULT_OK && data != null ? data.getData() : null);
+        if (request == FORK_EXPORT_LOG) {
+            launcher.fork.exportTo(result == RESULT_OK && data != null ? data.getData() : null);
             return;
         }
-        if (request == ODIN_INSTALL_DRIVER) {
-            launcher.odin.installDriver(result == RESULT_OK && data != null ? data.getData() : null);
+        if (request == FORK_INSTALL_DRIVER) {
+            launcher.fork.installDriver(result == RESULT_OK && data != null ? data.getData() : null);
             return;
         }
         if (request != PICK_GAME || result != RESULT_OK || data == null || data.getData() == null) return;
@@ -163,7 +163,7 @@ public final class LauncherActivity extends Activity {
                     String ini = findChild(tree, root, "Fallout_default.ini");
                     if (ini != null) copyFile(tree, ini, new File(imported, "Fallout_default.ini"));
                 }
-                File home = OdinFork.home(getFilesDir());
+                File home = Fork.home(getFilesDir());
                 if (!home.isDirectory() && !home.mkdirs()) throw new IOException("Cannot create settings directory");
                 android.util.AtomicFile config = new android.util.AtomicFile(new File(home, "NVForever.ini"));
                 FileOutputStream out = null;
@@ -235,7 +235,7 @@ public final class LauncherActivity extends Activity {
         }
     }
     void prepareAndStart(boolean resume) { prepareAndStart(resume, null); }
-    /** The fork's Load save list starts on the save it names (OdinLauncher). */
+    /** The fork's Load save list starts on the save it names (ForkLauncher). */
     void prepareAndStartSave(String save) { prepareAndStart(false, save); }
     private void prepareAndStart(boolean resume, String save) {
         if (busy || runningGame()) return;
@@ -250,7 +250,7 @@ public final class LauncherActivity extends Activity {
         new Thread(() -> {
             try {
                 copyAsset("schemas", new File(getFilesDir(), "runtime/schemas"));
-                copyAsset("lang", new File(OdinFork.home(getFilesDir()), "lang"));
+                copyAsset("lang", new File(Fork.home(getFilesDir()), "lang"));
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
                     busy = false;

@@ -258,7 +258,7 @@ fn a_mods_config_ini_is_read_whatever_the_case_of_its_path() {
     let files = Files::new();
     let dir = files.root.join("game/Data/config");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("odincolour.ini"), "[Colors]\niHudR=182\n").unwrap();
+    std::fs::write(dir.join("hudcolour.ini"), "[Colors]\niHudR=182\n").unwrap();
     with_game(|game| {
         let number = |game: &mut Game<'_>, expr: &str| {
             let source = format!("Begin Function {{}}\nSetFunctionValue ({expr})\nEnd\n");
@@ -267,8 +267,8 @@ fn a_mods_config_ini_is_read_whatever_the_case_of_its_path() {
                 other => panic!("{expr}: {other:?}"),
             }
         };
-        // The script names `OdinColour.ini`; the file on disk is `config\odincolour.ini`.
-        assert_eq!(number(game, "GetINIFloat \"Colors:iHudR\" \"OdinColour.ini\""), 182.0);
+        // The script names `HudColour.ini`; the file on disk is `config\hudcolour.ini`.
+        assert_eq!(number(game, "GetINIFloat \"Colors:iHudR\" \"HudColour.ini\""), 182.0);
         assert_eq!(number(game, "GetINIFloat \"Colors:iHudR\" \"NoSuchMod.ini\""), 0.0, "a file that is not there still reads 0");
     });
     files.unchanged();

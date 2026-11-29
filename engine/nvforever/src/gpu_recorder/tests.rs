@@ -85,7 +85,7 @@ fn sampled() -> Sampled {
         allocations: Some(1203),
         vram_use_mb: Some((1420, 1520)),
         rss_bytes: Some(2390 * MB),
-        proc_mem: Some(crate::odin::proc_mem::ProcMem {
+        proc_mem: Some(crate::fork::proc_mem::ProcMem {
             vm_size_kb: Some(9_340_928),
             vm_rss_kb: Some(2_447_360),
             rss_anon_kb: Some(1_748_992),
@@ -108,7 +108,7 @@ fn the_sampled_figures_name_their_age_and_go_quiet_when_nothing_was_read() {
     // (the out-of-memory abort of 2026-11-22).
     assert!(text.contains("resident 2390 MB"), "{text}");
     // Android's own figures: the mappings against vm.max_map_count are what a 64 KB
-    // allocation failing with 10 GB free is read against (`odin::proc_mem`, 2026-11-24).
+    // allocation failing with 10 GB free is read against (`fork::proc_mem`, 2026-11-24).
     assert!(text.contains("48213 mappings of 65530"), "{text}");
     assert!(text.contains("malloc in use 1420 MB, mapped 1902 MB"), "{text}");
     assert_eq!(Sampled::default().text(), "", "nothing read: no clause at all");

@@ -91,8 +91,8 @@ pub(crate) fn sync(
     #[cfg(target_os = "windows")] page: Option<Res<crate::tiles::mods::ModsPage>>,
 ) {
     let Some(rt) = script.as_deref_mut().and_then(|s| s.rt.as_mut()) else { return };
-    // The colours the engine draws, for the scripts that read one (`odin::ui_colour`).
-    crate::odin::ui_colour::tell(&mut rt.game);
+    // The colours the engine draws, for the scripts that read one (`fork::ui_colour`).
+    crate::fork::ui_colour::tell(&mut rt.game);
     #[cfg(target_os = "windows")]
     let cursor_context = crate::script_cursor::Context::of(&rt.game, page.as_deref());
     let j = &mut rt.game.other.jip9;

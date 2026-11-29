@@ -73,12 +73,12 @@ jobs:
           mkdir -p "$tests"
           "$JAVA_HOME/bin/javac" -encoding UTF-8 -d "$tests" \
             android/app/src/main/java/org/nvforever/android/InstallConfig.java \
-            android/app/src/main/java/org/nvforever/android/OdinFork.java \
-            android/app/src/main/java/org/nvforever/android/OdinCompact.java \
-            android/app/src/main/java/org/nvforever/android/OdinLoadOrder.java \
+            android/app/src/main/java/org/nvforever/android/Fork.java \
+            android/app/src/main/java/org/nvforever/android/ForkCompact.java \
+            android/app/src/main/java/org/nvforever/android/ForkLoadOrder.java \
             android/app/src/main/java/org/nvforever/android/SaveBackup.java \
             android/app/src/main/java/org/nvforever/android/DebugReport.java \
-            android/app/src/main/java/org/nvforever/android/OdinCrashTests.java \
+            android/app/src/main/java/org/nvforever/android/ForkCrashTests.java \
             android/app/src/main/java/org/nvforever/android/GpuDrivers.java \
             android/app/src/main/java/org/nvforever/android/HandoffCoordinator.java \
             android/app/src/main/java/org/nvforever/android/LoadingState.java \
@@ -87,14 +87,14 @@ jobs:
             android/app/src/main/java/org/nvforever/android/MarkdownParser.java \
             android/app/src/main/java/org/nvforever/android/UpdatePolicy.java \
             android/app/src/test/java/org/nvforever/android/InstallConfigTest.java \
-            android/tests/OdinForkTest.java android/tests/SaveBackupTest.java android/tests/OdinCrashTestsTest.java \
-            android/tests/GpuDriversTest.java android/tests/OdinCompactTest.java \
-            android/tests/OdinLoadOrderTest.java \
+            android/tests/ForkTest.java android/tests/SaveBackupTest.java android/tests/ForkCrashTestsTest.java \
+            android/tests/GpuDriversTest.java android/tests/ForkCompactTest.java \
+            android/tests/ForkLoadOrderTest.java \
             android/tests/DebugReportTest.java android/tests/HandoffCoordinatorTest.java \
             android/tests/GyroMotionTest.java android/tests/AndroidPerformanceTest.java \
             android/tests/MarkdownParserTest.java android/tests/UpdatePolicyTest.java
-          for control in InstallConfigTest OdinForkTest SaveBackupTest DebugReportTest OdinCrashTestsTest \
-                         GpuDriversTest OdinCompactTest OdinLoadOrderTest HandoffCoordinatorTest GyroMotionTest \
+          for control in InstallConfigTest ForkTest SaveBackupTest DebugReportTest ForkCrashTestsTest \
+                         GpuDriversTest ForkCompactTest ForkLoadOrderTest HandoffCoordinatorTest GyroMotionTest \
                          AndroidPerformanceTest MarkdownParserTest UpdatePolicyTest; do
             "$JAVA_HOME/bin/java" -cp "$tests" "org.nvforever.android.$control"
           done
@@ -125,7 +125,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cargo test --manifest-path engine/Cargo.toml -p nvforever --lib --locked --jobs 2 -- odin
+          cargo test --manifest-path engine/Cargo.toml -p nvforever --lib --locked --jobs 2 -- fork
           cargo test -p nvf-launcher --no-default-features --features mobile --lib --locked --jobs 2
 
   apk:
@@ -203,7 +203,7 @@ jobs:
           # android-binaries-1.4.363.1.zip, and the arm64-v8a library inside it. Apache-2.0 by
           # the Khronos Group and its contributors; no part of NVForever, never committed, and
           # downloaded here so both hashes are checked before Gradle packages it
-          # (docs/odin-debug.md, the crash test "Vulkan validation (slow)").
+          # (docs/fork-debug.md, the crash test "Vulkan validation (slow)").
           LAYER_TAG: vulkan-sdk-1.4.363.1
           LAYER_ZIP_SHA256: 2c17b00a95b18fd63244b27332ef86f45c9269769f798a6261ce80b869c41af4
           LAYER_LIB_SHA256: 7d36b66e72fd11270fba96de10002256ba95c8408047a8167e636673c16760ae
@@ -228,7 +228,7 @@ jobs:
           # libadrenotools (BSD-2-Clause, bylaws/libadrenotools) and its liblinkernsbypass
           # submodule (BSD-2-Clause, bylaws/liblinkernsbypass), for the launcher's optional
           # Graphics driver choice: a Mesa Turnip build the player installs themselves
-          # (docs/odin-drivers.md). No driver is downloaded, shipped or mirrored by this
+          # (docs/fork-drivers.md). No driver is downloaded, shipped or mirrored by this
           # project, only this loader. Neither source tree is committed: both are fetched at a
           # pinned commit, checked against a pinned hash, and built by Gradle's CMake
           # (android/app/src/main/cpp/CMakeLists.txt).
@@ -357,18 +357,18 @@ jobs:
             done
             # The Khronos validation layer reached the APK: the crash test can only find it
             # as a file in the app's library folder, which is also why extractNativeLibs is
-            # checked above (docs/odin-debug.md).
+            # checked above (docs/fork-debug.md).
             test -f "$libs/libVkLayer_khronos_validation.so"
             # libadrenotools and all four of its hook libraries must reach the APK as files,
             # or the launcher's Graphics driver choice silently has nothing to load
-            # (docs/odin-drivers.md). The loop above already checked their alignment.
+            # (docs/fork-drivers.md). The loop above already checked their alignment.
             for so in libadrenotools.so libhook_impl.so libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so; do
               test -f "$libs/$so"
             done
             # A driver the player supplied only works if nothing pulls the system Vulkan
             # loader into the process first, so the engine must not link it: wgpu loads it at
             # run time, and on Android it may instead be handed the driver's own entry point
-            # (engine/nvforever/src/odin/gpu_driver.rs).
+            # (engine/nvforever/src/fork/gpu_driver.rs).
             if readelf -dW "$libs/libnvf_android.so" | grep -q 'NEEDED.*libvulkan'; then
               echo 'libnvf_android.so links libvulkan.so; a driver the player supplied cannot be used' >&2
               exit 1

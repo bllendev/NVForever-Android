@@ -133,7 +133,7 @@ the next UI batch.
 - SetSystemColor: NVForever draws the HUD's alt colour, the terminal and the main menu in
   fixed colours (`reticle.rs`, `terminal/screen.rs`, `main_menu.rs`); interfaces 2, 3 and 5
   are kept by the game (`Jip9State::colours`) for when those read it.
-- **The Android fork's guard** (`crates/fnv-game/src/odin/ui_colour.rs`, docs/fork.md), the
+- **The Android fork's guard** (`crates/fnv-game/src/fork/ui_colour.rs`, docs/fork.md), the
   one place where this fork does not follow the original: a call whose three channels are
   exactly 0, 0, 0, or whose arguments gave no number at all, is ignored, the colour the
   player chose stays, and the script that asked is named in the log

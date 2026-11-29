@@ -17,7 +17,7 @@ use parking_lot::RwLock;
 /// On Android the player may install a custom Adreno driver (Mesa Turnip) through
 /// libadrenotools, which hands back a library handle of its own; the only way to use it is to
 /// build the `ash::Entry` from that library's `vkGetInstanceProcAddr` rather than from a
-/// `dlopen` of `libvulkan.so`. `nvforever::odin::gpu_driver` calls
+/// `dlopen` of `libvulkan.so`. `nvforever::fork::gpu_driver` calls
 /// [`set_android_vk_get_instance_proc_addr`] before any instance is created; nothing is stored
 /// when no driver is selected, and the loading path below is then exactly the one upstream has.
 #[cfg(target_os = "android")]

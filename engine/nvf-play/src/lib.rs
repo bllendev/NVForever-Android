@@ -208,7 +208,7 @@ pub mod wrist_page;
 pub mod wrist_local;
 pub mod xp_meter;
 /// What the Android fork adds to the play layer, in files of its own (docs/fork.md).
-pub mod odin;
+pub mod fork;
 
 mod cjk_font;
 

@@ -825,7 +825,7 @@ fn systems_of<'a>(
                     // The fork's crash test (gpu_recorder/transparent_chunks.rs): the chunk
                     // report names a chunk by what is drawn in it, so the drawn entity
                     // carries its model while that switch is on.
-                    crate::odin::gpu_recorder::transparent_chunks::tag(commands, entity, || format!("particles {} {}", path.as_deref().unwrap_or("?"), def.name));
+                    crate::fork::gpu_recorder::transparent_chunks::tag(commands, entity, || format!("particles {} {}", path.as_deref().unwrap_or("?"), def.name));
                     if let Some(layer) = layer {
                         commands.entity(entity).insert(layer.clone());
                     }
@@ -1281,10 +1281,10 @@ fn draw(
     // camera-local overlay systems use the camera's local game-space basis directly.
     let world_basis = p.basis.take();
     let frame = views.frame();
-    // The fork's crash test (`odin::crash_tests`, "No particles"): every system stays hidden
+    // The fork's crash test (`fork::crash_tests`, "No particles"): every system stays hidden
     // and no geometry is built. The systems are simulated as before, so nothing else in the
     // game changes.
-    let off = crate::odin::crash_tests::no_particles();
+    let off = crate::fork::crash_tests::no_particles();
     for live in p.systems.values_mut().flatten().flatten() {
         let Some([right, up, back]) = (if live.camera_local { Some([Vec3::X, Vec3::Z, -Vec3::Y]) } else { world_basis }) else { continue };
         let alive = !live.particles.is_empty();

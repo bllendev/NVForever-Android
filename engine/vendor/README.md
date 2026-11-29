@@ -1346,12 +1346,12 @@ Drop it when wgpu lets a caller extend swapchain creation, or creates the swapch
 the structure itself.
 
 Android only (marked `NVForever patch`, `src/vulkan/instance.rs` and `src/vulkan/mod.rs`): a
-player's own Vulkan driver (Mesa Turnip on Adreno through libadrenotools, docs/odin-drivers.md).
+player's own Vulkan driver (Mesa Turnip on Adreno through libadrenotools, docs/fork-drivers.md).
 `set_android_vk_get_instance_proc_addr` (new, public, `unsafe`) stores one
 `vkGetInstanceProcAddr` for the process in a `OnceLock`, and `Instance::init_with_callback`
 builds its `ash::Entry` from it with `Entry::from_static_fn` instead of loading the system
 `libvulkan.so`. The shell calls it before the renderer starts
-(`nvforever::odin::gpu_driver::start`); with nothing stored, and on every other platform, the
+(`nvforever::fork::gpu_driver::start`); with nothing stored, and on every other platform, the
 entry is loaded exactly as upstream loads it. wgpu offers no way to pass an entry point in;
 drop this if it gains one.
 

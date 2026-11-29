@@ -14,7 +14,7 @@
 //! never reached is the node that hung.
 //!
 //! **The switch.** `NVF_GPU_BREADCRUMBS=1`, which is the Advanced page's "GPU breadcrumbs"
-//! row (`crate::odin::crash_tests`). Off, nothing is allocated and no marker is recorded.
+//! row (`crate::fork::crash_tests`). Off, nothing is allocated and no marker is recorded.
 //!
 //! **What this cannot say.** A marker is a transfer write with no barrier before or after
 //! it, so the GPU may overlap it with the node's own commands: "the GPU reached this node's
@@ -27,12 +27,12 @@ use bevy::render::gpu_breadcrumbs::{self, Mark};
 /// The variable the switch is read from, named once in the fork's switch table and read
 /// again by the vendored `bevy_render`, which cannot reach that table.
 fn env() -> &'static str {
-    crate::odin::crash_tests::env("gpu-breadcrumbs")
+    crate::fork::crash_tests::env("gpu-breadcrumbs")
 }
 
 /// Whether this run was asked to record breadcrumbs.
 pub fn requested() -> bool {
-    crate::odin::crash_tests::gpu_breadcrumbs()
+    crate::fork::crash_tests::gpu_breadcrumbs()
 }
 
 /// Says in the run log whether this run records breadcrumbs. The buffer itself is made on the

@@ -70,7 +70,7 @@ use crate::sky::{Sun, ARMS_LAYER, BODY_LAYER, SHADOW_LAYER};
 use crate::world::WorldRoot;
 use crate::view_sway::{SwayInput, SwayPose, ViewSway};
 // The glance's framing, fork-owned (docs/fork.md).
-use crate::odin::wrist_screen::framing;
+use crate::fork::wrist_screen::framing;
 use crate::weapon_lower::{LowerInput, WeaponLower};
 use bevy::camera::visibility::{NoFrustumCulling, RenderLayers};
 use bevy::light::CascadeShadowConfigBuilder;
@@ -128,7 +128,7 @@ const PIPBOY_BLEND: f32 = 8.0 / 30.0;
 pub const PIPBOY_FOV: f32 = 47.0;
 
 // The glance's framing (the arms view, the drop and the side) is fork-owned:
-// `crate::odin::wrist_screen::framing` (docs/fork.md's fork-owned module rule).
+// `crate::fork::wrist_screen::framing` (docs/fork.md's fork-owned module rule).
 
 /// The field of view the first-person arms and weapon are drawn with otherwise, degrees
 /// as [`PIPBOY_FOV`] [documented: `Fallout_default.ini` `fDefault1stPersonFOV=55`,
@@ -3201,7 +3201,7 @@ fn keep_sights_facing(a: &mut Animator, spine: usize) -> f32 {
 /// `drop` and `side` move where the rig *appears*: moving the lens node by `d` across the
 /// view leaves the rig `(1 − k) · d` from where it was, so with the glance's wider arms
 /// view (`k` under 1) a drop puts the device lower in the picture and a positive `side`
-/// further right. The glance alone uses them (`crate::odin::wrist_screen::framing`); the menus'
+/// further right. The glance alone uses them (`crate::fork::wrist_screen::framing`); the menus'
 /// raise and ordinary play pass 0 and are untouched.
 ///
 /// `view` is the view's own frame ([`view_frame`]), not any rotation that merely points
@@ -3609,7 +3609,7 @@ fn drive_body(
         (Res<crate::death_cam::DeathCam>, Res<crate::player_knockdown::PlayerKnockdown>),
         (Option<Res<nvf_play::aim_zoom::AimZoom>>, Option<Res<nvf_play::combat::Combat>>, Option<ResMut<nvf_play::aim_zoom::TrueSights>>, Option<Res<nvf_play::aim_zoom::Scope>>, Option<ResMut<nvf_play::aim_zoom::Scope3d>>, Option<Res<nvf_play::aim_zoom::LensSway>>),
         // `wrist`: the live wrist World Map asks for the same first-person hold, without
-        // the menus (nvf-play `wrist_arm`, `crate::odin::wrist_screen`); `None` unless the
+        // the menus (nvf-play `wrist_arm`, `crate::fork::wrist_screen`); `None` unless the
         // player opted in. In this tuple because a system takes at most 16 parameters.
         (Res<crate::weapon_lower::Ahead>, ResMut<nvf_play::player::Lunge>, Option<Res<nvf_play::console::ShowFirstPerson>>, Option<Res<nvf_play::vats_mode::VatsMode>>, Option<Res<nvf_play::inertia::MovementInertia>>, Option<ResMut<PlayerBlows>>, Option<Res<nvf_play::photo_mode::PhotoMode>>, Option<Res<nvf_play::wrist_arm::WristLive>>),
     ),
@@ -4282,7 +4282,7 @@ fn drive_body(
                 let normal = arms_magnification(v, first_fov);
                 normal + (arms_magnification(v, pip_size.as_deref().map_or(PIPBOY_FOV, |s| s.device_fov(PIPBOY_FOV))) - normal) * pipboy_ease(pip.clip_time)
             }
-            // The live wrist map (`crate::odin::wrist_screen`): with the menus down, `pipboy` is
+            // The live wrist map (`crate::fork::wrist_screen`): with the menus down, `pipboy` is
             // its clip time. A glance, not a menu: the arm is drawn through a wider view
             // than the menus' own, so the device and its screen sit in the lower middle
             // and the way ahead stays in sight.
@@ -4300,7 +4300,7 @@ fn drive_body(
         let view = view_frame(player.heading, player.pitch);
         // The glance holds the arm lower than a menu would and, unless the player asked
         // for Centre, over to the left, so the way ahead is read beside the device
-        // (`crate::odin::wrist_screen::framing`, `wrist_arm::Position`).
+        // (`crate::fork::wrist_screen::framing`, `wrist_arm::Position`).
         let centred = wrist.as_deref().is_some_and(|w| w.centred());
         let (drop, side) = (framing::drop() * glance, if centred { 0.0 } else { -framing::side() * glance });
         place_lens(f, eye, view, k, drop, side, &mut transforms);

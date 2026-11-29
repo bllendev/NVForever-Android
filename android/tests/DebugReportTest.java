@@ -45,7 +45,7 @@ public final class DebugReportTest {
     }
 
     /**
-     * The fork's start log (odin/start_log.rs): what the engine printed before the run log
+     * The fork's start log (fork/start_log.rs): what the engine printed before the run log
      * was open. A start that is refused leaves only that, which is exactly the case the
      * export used to come back empty for.
      */

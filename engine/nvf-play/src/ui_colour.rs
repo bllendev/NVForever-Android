@@ -40,14 +40,14 @@ pub const PRESETS: [(&str, [u8; 3]); 4] = [("Amber", AMBER_RGB), ("Green", [26, 
 pub const CUSTOM: &str = "Custom";
 
 /// Which of the two colours: 0 the HUD's, 1 the Pip-Boy's. A row's value is the colour the
-/// player chose (`crate::odin::ui_colour`), which is not always the one being drawn: a
+/// player chose (`crate::fork::ui_colour`), which is not always the one being drawn: a
 /// script's SetSystemColor changes what is drawn for the run and is never saved as his.
 fn rgb<const W: usize>(w: &World) -> [u8; 3] {
-    crate::odin::ui_colour::chosen(w, W)
+    crate::fork::ui_colour::chosen(w, W)
 }
 
 fn set_rgb<const W: usize>(w: &mut World, rgb: [u8; 3]) {
-    crate::odin::ui_colour::chose(w, W, rgb);
+    crate::fork::ui_colour::chose(w, W, rgb);
     if W == 0 {
         set_hud_rgb(rgb)
     } else {
@@ -261,7 +261,7 @@ pub struct UiColourPlugin;
 impl Plugin for UiColourPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Drawn { hud: hud_rgb(), pipboy: pipboy_rgb() }).init_resource::<CustomColours>().add_systems(Update, recolour.in_set(Recolour).after(crate::PlaySet::Ui).before(crate::PlaySet::Sync));
-        crate::odin::ui_colour::install(app);
+        crate::fork::ui_colour::install(app);
         rows::<0>(
             app,
             "hud-colour",
