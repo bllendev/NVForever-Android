@@ -410,10 +410,9 @@ pub(crate) fn call(g: &mut Game, ctx: &RunCtx, name: &str, subject: Option<FormI
         // zero DLL, PDB, or third-party source consulted].
         "setsystemcolor" => {
             let Some(id) = num(args, 0).map(|t| t as i64).filter(|t| (1..=5).contains(t)) else { return Some(Ok(zero)) };
-            let part = |k: usize| (num(args, k).unwrap_or(0.0).trunc() as i64) as u8;
-            let rgb = [part(1), part(2), part(3)];
-            g.other.jip9.colours.insert(id as u8, rgb);
-            g.other.jip9.colour_sets.push((id as u8, rgb));
+            let part = |k: usize| num(args, k).map(|v| (v.trunc() as i64) as u8);
+            // The Android fork's guard: 0,0,0, or no number at all, keeps the player's colour (crate::odin).
+            crate::odin::ui_colour::set(g, id as u8, part(1).zip(part(2)).zip(part(3)).map(|((r, gr), b)| [r, gr, b]));
             zero
         }
         // ---- the HUD's enemy health bar: its actor, else none [documented].

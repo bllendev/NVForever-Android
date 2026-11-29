@@ -133,6 +133,20 @@ the next UI batch.
 - SetSystemColor: NVForever draws the HUD's alt colour, the terminal and the main menu in
   fixed colours (`reticle.rs`, `terminal/screen.rs`, `main_menu.rs`); interfaces 2, 3 and 5
   are kept by the game (`Jip9State::colours`) for when those read it.
+- **The Android fork's guard** (`crates/fnv-game/src/odin/ui_colour.rs`, docs/fork.md), the
+  one place where this fork does not follow the original: a call whose three channels are
+  exactly 0, 0, 0, or whose arguments gave no number at all, is ignored, the colour the
+  player chose stays, and the script that asked is named in the log
+  (`interface colour: <editor id> (<form id>, <plugin>) asked for interface N to be 0,0,0;
+  kept the player's colour`). The original would draw the black. The reason is the owner's
+  2026-11-28 run on the Odin: a mod's script set interfaces 1, 4 and 5 to 0,0,0 from values
+  its own config file would have held, the file was read as missing (every key of a file that
+  is not found reads 0), and since `nvf_play::ui_colour::retint` cannot recolour a node that
+  is already black, the HUD, the menus and the Pip-Boy screen stayed black for the session
+  [design: the owner, 2026-11-28]. What a script sets otherwise is kept and drawn as before;
+  what it reads back (GetSystemColor, GetSystemColorAlt, the INI's `iSystemColor…` keys) is
+  the colour the engine actually draws, so a mod that reads a colour, changes it and writes
+  it back keeps the player's.
 - The hotkeys: the engine's hotkey slots (`nvf_play::hotkeys`) and the scripts' table
   (GetHotkeyItem, SetHotkeyItem, this batch) are not one yet.
 - SetMaterialPropertyValue on actors: the actor meshes are spawned by `nvf_assets::actor`,

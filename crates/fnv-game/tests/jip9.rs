@@ -250,6 +250,38 @@ fn radio_volumes_fonts_colours_and_the_health_bar() {
     assert_eq!(n(&mut g, "GetEnemyHealthTarget"), f64::from(MARK));
 }
 
+/// The fork's guard on the interface colours (`fnv_game::odin::ui_colour`): a script asking
+/// for 0,0,0 is ignored and the player's colour is kept, and what a script reads back is the
+/// colour the engine draws [design: the owner, 2026-11-28, the Odin's black HUD].
+#[test]
+fn the_interface_colour_guard_keeps_the_players_colour() {
+    let f = fixture();
+    let mut g = game(&f);
+    // The engine draws green: a script reads that, not the table's amber.
+    fnv_game::odin::ui_colour::told(&mut g, [26, 255, 128], [46, 207, 255]);
+    assert_eq!(n(&mut g, "GetSystemColor 1"), f64::from(0x1A_FF80_u32));
+    assert_eq!(n(&mut g, "GetSystemColor 4"), f64::from(0x2E_CFFF_u32));
+    assert_eq!(n(&mut g, "GetSystemColor 2"), f64::from(0xFF_432A_u32), "the HUD's alternate colour is still the table's");
+    // The INI's colour keys read the same colour, so a read-modify-write keeps it (the
+    // setting no INI file holds would read -1).
+    assert_eq!(n(&mut g, "GetNumericINISetting \"iSystemColorHUDR:Interface\""), 26.0);
+    assert_eq!(n(&mut g, "GetNumericINISetting \"iSystemColorPipboyB:Interface\""), 255.0);
+    assert_eq!(n(&mut g, "GetNumericINISetting \"iSomeOtherSetting:Interface\""), -1.0);
+    // A script asking for black changes nothing: no colour kept and nothing for the engine.
+    q(&mut g, "SetSystemColor 1 0 0 0\nSetSystemColor 4 0 0 0\nSetSystemColor 5 0 0 0");
+    assert!(g.other.jip9.colours.is_empty(), "{:?}", g.other.jip9.colours);
+    assert!(g.other.jip9.colour_sets.is_empty(), "nothing is handed to the engine");
+    assert_eq!(n(&mut g, "GetSystemColor 1"), f64::from(0x1A_FF80_u32), "the player's colour reads back");
+    // A colour whose channels come from values nothing has set is the same case: the three
+    // channels read 0 from a config file that is not there (GetINIFloat), as the owner's run.
+    q(&mut g, "let fX := GetINIFloat \"Colors:iHudR\" \"NoSuchMod.ini\"\nSetSystemColor 1 fX fX fX");
+    assert!(g.other.jip9.colour_sets.is_empty());
+    // Any other colour is kept and handed on as before.
+    q(&mut g, "SetSystemColor 1 300 -5 12.4");
+    assert_eq!(g.other.jip9.colours.get(&1), Some(&[44, 251, 12]));
+    assert_eq!(g.other.jip9.colour_sets, [(1, [44, 251, 12])]);
+}
+
 #[test]
 fn immortal_mode_keeps_the_player_alive() {
     let f = fixture();

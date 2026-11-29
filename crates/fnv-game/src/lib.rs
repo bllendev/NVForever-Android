@@ -214,6 +214,8 @@ pub mod nvse_traits;
 pub mod nvse_anim;
 pub mod nvse_anim_folders;
 pub mod nif_blocks;
+/// What the Android fork adds here, in files of its own (docs/fork.md).
+pub mod odin;
 pub mod nvse_settings;
 mod stewie_inventory_settings;
 pub mod nvse_tokens;

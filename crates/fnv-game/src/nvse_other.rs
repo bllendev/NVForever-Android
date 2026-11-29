@@ -141,6 +141,8 @@ pub struct OtherState {
     /// JIP batch 9's switches and what the engine tells: the HUD cursor, volumes, fonts,
     /// colours, immortal mode, disabled interaction types (`nvse_jip9`).
     pub jip9: crate::nvse_jip9::Jip9State,
+    /// The Android fork's interface-colour guard (`crate::odin::ui_colour`).
+    pub odin_colour: crate::odin::ui_colour::State,
     /// JIP batch 10's objectives, added variables, disabled scripts, extra data, map
     /// markers (`nvse_jip10`).
     pub jip10: crate::nvse_jip10::Jip10State,

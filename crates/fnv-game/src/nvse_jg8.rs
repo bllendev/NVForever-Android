@@ -415,7 +415,8 @@ fn default_colour(id: i64) -> [u8; 3] {
 }
 
 fn system_colour(g: &Game, id: i64) -> Option<[u8; 3]> {
-    (1..=5).contains(&id).then(|| g.other.jip9.colours.get(&(id as u8)).copied().unwrap_or_else(|| default_colour(id)))
+    // The Android fork answers the colour the engine draws before this table's (crate::odin).
+    (1..=5).contains(&id).then(|| crate::odin::ui_colour::current(g, id, default_colour(id)))
 }
 
 /// The JohnnyGuitar batch-8 functions; `None` for any other name.
