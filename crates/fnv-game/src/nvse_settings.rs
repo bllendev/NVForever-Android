@@ -96,6 +96,10 @@ fn setting_text(g: &mut Game, texts: &[String], key: &str) -> Option<String> {
     if let Some(v) = live_display_size(g, key) {
         return Some(number_text(v));
     }
+    // The Android fork answers the `[Interface]` colour keys with the colour in use (crate::odin).
+    if let Some(v) = crate::odin::ui_colour::ini_colour(g, key) {
+        return Some(number_text(v));
+    }
     g.ini.values(texts).get(key).cloned()
 }
 

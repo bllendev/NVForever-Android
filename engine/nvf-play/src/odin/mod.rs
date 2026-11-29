@@ -11,6 +11,9 @@
 //! | `lib.rs` | `pub mod odin;` | this module |
 //! | `player.rs` | which input device may mix sensor radians | [`controller_gyro::look_allows`] |
 //! | `nvforever/src/touch/gyro.rs` | the settings row, and three terms of `poll` | [`controller_gyro`] |
+//! | `script_switches.rs` | the colours the engine draws, every frame | [`ui_colour::tell`] |
 
 /// Letting the device's gyro add to the look while a physical controller is in use.
 pub mod controller_gyro;
+/// The colours the engine draws told to the scripts that read them.
+pub mod ui_colour;
