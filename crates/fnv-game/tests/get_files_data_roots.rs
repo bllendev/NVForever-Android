@@ -248,3 +248,28 @@ fn knvse_ini_loads_from_disk_layer_and_vfs_and_reloads_when_roots_update() {
     });
     files.unchanged();
 }
+
+/// A mod's own `Config` INI is read whatever case its path has on disk, as on Windows: on a
+/// case-sensitive file system (Android, Linux) the exact name is missing, every key of the
+/// file reads 0, and a mod that colours the interface from its own config then asks for
+/// 0,0,0 [observed: the owner's Odin, 2026-11-28, the HUD, the menus and the Pip-Boy black].
+#[test]
+fn a_mods_config_ini_is_read_whatever_the_case_of_its_path() {
+    let files = Files::new();
+    let dir = files.root.join("game/Data/config");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("odincolour.ini"), "[Colors]\niHudR=182\n").unwrap();
+    with_game(|game| {
+        let number = |game: &mut Game<'_>, expr: &str| {
+            let source = format!("Begin Function {{}}\nSetFunctionValue ({expr})\nEnd\n");
+            match game.run_query(&source, Default::default()).unwrap_or_else(|error| panic!("{source}: {error}")) {
+                XVal::Num(x) => x,
+                other => panic!("{expr}: {other:?}"),
+            }
+        };
+        // The script names `OdinColour.ini`; the file on disk is `config\odincolour.ini`.
+        assert_eq!(number(game, "GetINIFloat \"Colors:iHudR\" \"OdinColour.ini\""), 182.0);
+        assert_eq!(number(game, "GetINIFloat \"Colors:iHudR\" \"NoSuchMod.ini\""), 0.0, "a file that is not there still reads 0");
+    });
+    files.unchanged();
+}

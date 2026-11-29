@@ -576,6 +576,11 @@ impl ModFiles {
     /// a mod's loose `Config` files are in that merge, not in any folder on disk
     /// [observed: Nuclear Sunset's Immersive Fast Travel Encounters, `Lime/Encounters.ini`
     /// in its mod's `config\Lime`, read as missing and its start error box shown].
+    /// Each part of the path is matched in any case ([`on_disk_any_case`]), as Windows does:
+    /// a script spells its file as it likes (`Config\MCM.ini` for a mod shipping
+    /// `config\mcm.ini`), and where the file system tells the two apart the file would be
+    /// missing and every key of it would read 0 [observed: the owner's Odin, 2026-11-28, a
+    /// mod's colour values all 0 and the HUD, the menus and the Pip-Boy drawn black].
     fn read(&self, rel: &str) -> Option<String> {
         if let Some(t) = self.written.get(&norm(rel)) {
             return Some(t.clone());
@@ -584,12 +589,12 @@ impl ModFiles {
         let r = roots();
         let config = r.config.as_ref().and_then(|c| {
             let lower = rel.to_ascii_lowercase();
-            lower.strip_prefix("config\\").and_then(|_| on_disk(c, &rel["config\\".len()..]))
+            lower.strip_prefix("config\\").and_then(|_| on_disk_any_case(c, &rel["config\\".len()..]))
         });
         on_disk(Path::new(""), &rel)?;
         config
             .into_iter()
-            .chain(r.disk_roots().into_iter().filter_map(|root| on_disk(root, &rel)))
+            .chain(r.disk_roots().into_iter().filter_map(|root| on_disk_any_case(root, &rel)))
             .find_map(|p| std::fs::read(p).ok())
             .or_else(|| r.reader.as_ref().and_then(|f| f(&rel)))
             .map(|b| latin1(&b))
