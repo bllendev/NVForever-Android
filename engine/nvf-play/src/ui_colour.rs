@@ -262,6 +262,7 @@ pub struct UiColourPlugin;
 impl Plugin for UiColourPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Drawn { hud: hud_rgb(), pipboy: pipboy_rgb() }).init_resource::<CustomColours>().add_systems(Update, recolour.in_set(Recolour).after(crate::PlaySet::Ui).before(crate::PlaySet::Sync));
+        crate::odin::ui_colour::install(app);
         rows::<0>(
             app,
             "hud-colour",
