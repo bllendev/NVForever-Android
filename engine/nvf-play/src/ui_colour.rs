@@ -39,16 +39,15 @@ pub const PRESETS: [(&str, [u8; 3]); 4] = [("Amber", AMBER_RGB), ("Green", [26, 
 /// What the list shows for a colour that is none of [`PRESETS`].
 pub const CUSTOM: &str = "Custom";
 
-/// Which of the two colours: 0 the HUD's, 1 the Pip-Boy's.
-fn rgb<const W: usize>() -> [u8; 3] {
-    if W == 0 {
-        hud_rgb()
-    } else {
-        pipboy_rgb()
-    }
+/// Which of the two colours: 0 the HUD's, 1 the Pip-Boy's. A row's value is the colour the
+/// player chose (`crate::odin::ui_colour`), which is not always the one being drawn: a
+/// script's SetSystemColor changes what is drawn for the run and is never saved as his.
+fn rgb<const W: usize>(w: &World) -> [u8; 3] {
+    crate::odin::ui_colour::chosen(w, W)
 }
 
-fn set_rgb<const W: usize>(rgb: [u8; 3]) {
+fn set_rgb<const W: usize>(w: &mut World, rgb: [u8; 3]) {
+    crate::odin::ui_colour::chose(w, W, rgb);
     if W == 0 {
         set_hud_rgb(rgb)
     } else {
@@ -127,13 +126,13 @@ fn names<const W: usize>(_: &World) -> Vec<String> {
 }
 
 fn chosen<const W: usize>(w: &World) -> String {
-    chosen_name(rgb::<W>(), custom_flag(w, W)).to_string()
+    chosen_name(rgb::<W>(w), custom_flag(w, W)).to_string()
 }
 
 /// Take a preset by name, or [`CUSTOM`] (module notes).
 fn pick<const W: usize>(w: &mut World, name: &str) -> bool {
-    let Some((rgb, custom)) = picked(name, rgb::<W>()) else { return false };
-    set_rgb::<W>(rgb);
+    let Some((rgb, custom)) = picked(name, rgb::<W>(w)) else { return false };
+    set_rgb::<W>(w, rgb);
     set_custom_flag(w, W, custom);
     true
 }
@@ -143,17 +142,17 @@ fn save<const W: usize>(w: &World) -> String {
 }
 
 /// Channel `C` (0 red, 1 green, 2 blue) as a slider's part.
-fn channel<const W: usize, const C: usize>(_: &World) -> f32 {
+fn channel<const W: usize, const C: usize>(w: &World) -> f32 {
     // Rounded as `Slider::fit` keeps a part, so a stored value compares equal.
-    (f32::from(rgb::<W>()[C]) / 255.0 * 1000.0).round() / 1000.0
+    (f32::from(rgb::<W>(w)[C]) / 255.0 * 1000.0).round() / 1000.0
 }
 
 /// A slider moved: the colour is Custom by choice from then on, so its sliders stay up
 /// when they pass a named colour's values on the way [design].
 fn set_channel<const W: usize, const C: usize>(w: &mut World, v: f32) {
-    let mut c = rgb::<W>();
+    let mut c = rgb::<W>(w);
     c[C] = (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    set_rgb::<W>(c);
+    set_rgb::<W>(w, c);
     set_custom_flag(w, W, true);
 }
 
