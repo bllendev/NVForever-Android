@@ -14569,6 +14569,31 @@ order = [[
 ]]
 
 [[scenario]]
+name = "ui-colour-guard"
+source = "the owner's Odin run of 2026-11-28: a mod's script set interfaces 1, 4 and 5 to 0,0,0, because the numbers came from its own config file, which was read as missing, and the HUD, the menus and the Pip-Boy screen stayed black for the whole session (docs/fork.md; crates/fnv-game/src/odin/ui_colour.rs)"
+areas = ["hud", "settings"]
+paths = ["crates/fnv-game/src/odin/ui_colour.rs", "crates/fnv-game/src/nvse_jip9.rs", "crates/fnv-game/src/nvse_jg8.rs", "engine/nvf-play/src/odin/ui_colour.rs", "engine/nvf-play/src/script_switches.rs", "engine/nvf-play/src/ui_colour.rs"]
+env = { NVF_PLAY_TEST_CONSOLE = "10:SetSystemColor 1 0 0 0;SetSystemColor 4 0 0 0;SetSystemColor 5 0 0 0;10.5:close;13:SetSystemColor 1 26 255 128;13.5:close" }
+args = ["--cell", "Goodsprings", "--play", "--no-voice", "--no-messages", "--pos=-68375,4800,8700"]
+run_seconds = 18
+expect = [
+  { text = "interface colour: the console or a runtime script asked for interface 1 to be 0,0,0; kept the player's colour", label = "black is refused for the HUD and the script that asked is named" },
+  { text = "interface colour: the console or a runtime script asked for interface 4 to be 0,0,0; kept the player's colour", label = "and for the Pip-Boy" },
+  { text = "interface colour: the console or a runtime script asked for interface 5 to be 0,0,0; kept the player's colour", label = "and for the main menu" },
+  { text = "interface colour: the console or a runtime script set interface 1 to 26,255,128", label = "any other colour is kept, and the script that set it named" },
+  { text = "interface colours: HUD [26, 255, 128], Pip-Boy [255, 182, 66]", label = "only that one reaches the engine: the Pip-Boy keeps amber" },
+]
+forbid = [
+  { text = "script switches: colour 1 0 0 0", label = "the black is never handed to the engine" },
+  { text = "interface colours: HUD [0, 0, 0]", label = "the HUD is never drawn black" },
+]
+order = [[
+  "interface colour: the console or a runtime script asked for interface 1 to be 0,0,0",
+  "interface colour: the console or a runtime script set interface 1 to 26,255,128",
+  "interface colours: HUD [26, 255, 128], Pip-Boy [255, 182, 66]",
+]]
+
+[[scenario]]
 name = "display-sync-write"
 source = "#1082: the settings page's Display sync choice Variable refresh keeps vsync on and caps the frame rate a few frames under the monitor's refresh rate (engine/nvforever/src/frame_pace.rs vrr_cap; docs/spec-notes/display-sync.md); the start logs the surface's present modes; the first half of a round trip (display-sync-read starts in the same home)"
 areas = ["renderer", "settings"]

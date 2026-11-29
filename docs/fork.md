@@ -54,6 +54,7 @@ Everything, including every part the fork used to have of its own:
 | a master that loads after its plugin, and Sort masters first | `crates/nvf-launcher/src/odin/{masters,order}.rs`, `OdinLoadOrder.java`, `OdinLauncher` | the owner's load order of 2026-11-28 had the DLC masters under thirty mod `.esm` files that need them: every master enabled, so the missing-master check passed, and the engine then left 31 plugins out (YUP among them) and the game started looking fine without them. That is now the same refusal, with one tap that sorts rather than turning mods off |
 | Auto sort (LOOT rules), and Undo last sort | `crates/nvf-launcher/src/odin/loot.rs`, `odin/order.rs` (`write_order`, `undo`), `OdinLoadOrder.java`, `OdinLauncher` | Sort masters first can only read what a plugin's own header says. A patch that has to load after the mod it patches, two mods that edit the same cell, a flora overhaul that has to load last: none of that is in any header, and LOOT's masterlist is where it is written. This is LOOT's own sorting library (`libloot`) over LOOT's own masterlist, with the masters-first rules still having the last word, so the rules can choose between loadable orders and never make an unloadable one |
 | the plugins the engine left out at the last start | `crates/nvf-launcher/src/odin.rs` (`left_out_note`), `OdinLauncher` | the engine leaves a plugin it cannot load out and goes on playing, so a mod can be silently absent for a whole playthrough; Home and the debug report say how many |
+| the interface colour guard, and the script that asked named in the log | `crates/fnv-game/src/odin/ui_colour.rs`, `engine/nvf-play/src/odin/ui_colour.rs` | the owner's 2026-11-28 run had a black HUD, black menus and a black Pip-Boy screen with the launcher set to Amber: a mod's script called SetSystemColor for interfaces 1, 4 and 5 with 0,0,0, because the numbers it passed came from its own config file, which was read as missing. A drawn black node cannot be recoloured, so the interface stayed black for the whole session, and the log did not name the script. Now 0,0,0 keeps the player's colour and names the script, and a colour a script reads back is the one the engine draws |
 | the start log | `engine/nvforever/src/odin/start_log.rs`, `DebugReport.java` | a start the engine refuses returns before the run log is open, so Export debug log had nothing at all to export |
 
 Phases 2 to 4, with the old stack's commits to port from, are in
@@ -81,6 +82,7 @@ one of them is a line a rebase can conflict on. So:
   kept by those names because their log lines and docs use them),
   `engine/nvf-play/src/wrist_{arm,hud,live,local,page}.rs`,
   `engine/nvf-play/src/quick_loot_dpad.rs`, `crates/nvf-launcher/src/odin.rs`,
+  `crates/fnv-game/src/odin/` (`ui_colour.rs`),
   `android/.../OdinFork.java`, `android/.../OdinStorage.java`, `android/.../OdinLauncher.java`,
   `android/.../OdinFolderPicker.java`, `android/.../SaveBackup.java`, `android/.../DebugReport.java`,
   `android/.../OdinCrashTests.java`, `android/.../OdinAdvanced.java`, `android/.../GpuDrivers.java`,
@@ -141,6 +143,13 @@ conflicts on.
 | `engine/nvf-play/src/pipboy/data{,/model,/outline}.rs` | 4 blocks | `outline::cast` shared with `wrist_local`, `MapPicture` for `WorldMap`, two visibility widenings |
 | `engine/nvf-play/src/reticle.rs` | 1 | the crosshair goes while the glance is up |
 | `engine/nvf-play/src/interface.rs` | 1 | `own_texture` is public, for the glance's map picture |
+| `engine/nvf-play/src/script_switches.rs` | 1 | `odin::ui_colour::tell`: the colours the engine draws, told to the game every frame |
+| `crates/fnv-game/src/lib.rs` | 1 | `pub mod odin;` |
+| `crates/fnv-game/src/nvse_other.rs` | 1 | the `odin_colour` field of `OtherState` |
+| `crates/fnv-game/src/nvse_jip9.rs` | 2 | SetSystemColor's bookkeeping is one call into `odin::ui_colour::set` |
+| `crates/fnv-game/src/nvse_jg8.rs` | 1 | GetSystemColor's fallback is `odin::ui_colour::current` |
+| `crates/fnv-game/src/nvse_settings.rs` | 1 block | the INI's `[Interface]` colour keys read `odin::ui_colour::ini_colour` |
+| `crates/fnv-game/src/mod_files.rs` | 2 words | `ModFiles::read` matches each part of the path in any case (`on_disk_any_case`, which the crate's other readers already use), so a mod's `Config` INI is found on a case-sensitive file system. Not a hook: a one-word fix worth offering upstream |
 
 `git diff upstream/main -- engine crates android tools` should stay about that size. When one
 of those grows, move its body into a fork-owned file and leave the hook.
@@ -345,19 +354,22 @@ Nothing goes out without the owner's word, and upstream asks for an issue first,
 pull request with the whole clean-room checklist ticked (its `CLAUDE.md` and
 `.github/pull_request_template.md`). Ranked by value against argument:
 
-1. **16 KB ELF load alignment in `verify_apk.py`.** A threshold they already compute.
-2. **The memory diagnostics and the OOM dump.** A real Android failure their budget code
+1. **A mod's `Config` INI read in any case** (`mod_files::read` through `on_disk_any_case`).
+   Two words, in the direction their own doc comment already names, and it is the whole
+   reason the owner's interface drew black on a case-sensitive file system.
+2. **16 KB ELF load alignment in `verify_apk.py`.** A threshold they already compute.
+3. **The memory diagnostics and the OOM dump.** A real Android failure their budget code
    cannot see.
-3. **Reading the game folder in place, as an option beside the importer.** Their own doc admits
+4. **Reading the game folder in place, as an option beside the importer.** Their own doc admits
    the double-space problem; the all files permission is a Play Store blocker for them and not
    for a sideloaded fork, so it has to be framed as an option.
-4. **A release build path that is not `opt-level = 1`.**
-5. **The GPU flight recorder, the breadcrumbs and the readback label** (phase 3, on this
+5. **A release build path that is not `opt-level = 1`.**
+6. **The GPU flight recorder, the breadcrumbs and the readback label** (phase 3, on this
    branch now). The readback label and the upload counters are small and platform-neutral;
    the breadcrumbs are a larger argument, and the crash-test switches are the fork's own
    problem, not upstream's.
-6. **The Turnip driver choice** (phase 3.2, on this branch now). The wgpu-hal entry-point
+7. **The Turnip driver choice** (phase 3.2, on this branch now). The wgpu-hal entry-point
    hook is small and is worth taking to wgpu itself rather than to upstream; the rest is an
    Adreno argument the owner's device is the only evidence for.
-7. Later, from phase 4: Quick Loot D-pad scrolling, gamepad navigation in the launcher,
+8. Later, from phase 4: Quick Loot D-pad scrolling, gamepad navigation in the launcher,
    launcher string resources.
