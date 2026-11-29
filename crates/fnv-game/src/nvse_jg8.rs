@@ -432,8 +432,8 @@ fn default_colour(id: i64) -> [u8; 3] {
 }
 
 fn system_colour(g: &Game, id: i64) -> Option<[u8; 3]> {
-    // The Android fork answers the colour the engine draws before this table's (crate::odin).
-    (1..=5).contains(&id).then(|| crate::odin::ui_colour::current(g, id, default_colour(id)))
+    // The Android fork answers the colour the engine draws before this table's (crate::fork).
+    (1..=5).contains(&id).then(|| crate::fork::ui_colour::current(g, id, default_colour(id)))
 }
 
 /// The JohnnyGuitar batch-8 functions; `None` for any other name.

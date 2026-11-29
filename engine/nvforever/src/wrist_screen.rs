@@ -60,7 +60,7 @@ use nvf_play::wrist_page::{Page, Row};
 /// keeps two call sites and none of this (docs/fork.md).
 pub mod framing {
     /// The field of view the arm is drawn with for the live wrist map's glance
-    /// (`crate::odin::wrist_screen`), degrees as [`crate::player_body::PIPBOY_FOV`] counts
+    /// (`crate::fork::wrist_screen`), degrees as [`crate::player_body::PIPBOY_FOV`] counts
     /// them. The menus' 47 fills the picture with the device, which is what a menu wants; a
     /// glance keeps the road ahead in view, so the whole Pip-Boy sits in the lower left instead. The lens draws the rig
     /// across the view about the eye, so a narrow arms view throws what is off the eye's axis

@@ -28,23 +28,23 @@ def java_constant(source, name):
 
 class ForkConstantTests(unittest.TestCase):
     def setUp(self):
-        self.java = text("android/app/src/main/java/org/nvforever/android/OdinFork.java")
+        self.java = text("android/app/src/main/java/org/nvforever/android/Fork.java")
 
     def test_the_home_folder_is_the_same_on_both_sides(self):
-        rust = re.search(r'pub const DIR: &str = "([^"]*)"', text("engine/nvforever/src/odin/home.rs")).group(1)
+        rust = re.search(r'pub const DIR: &str = "([^"]*)"', text("engine/nvforever/src/fork/home.rs")).group(1)
         self.assertEqual(java_constant(self.java, "HOME"), rust)
         # Upstream's name would look to every existing install like lost saves.
         self.assertNotEqual(rust, "home")
 
     def test_the_engine_joins_that_name_onto_the_files_directory(self):
         android = text("engine/nvforever/src/android.rs")
-        self.assertIn("let home = files.join(crate::odin::home::DIR);", android)
+        self.assertIn("let home = files.join(crate::fork::home::DIR);", android)
         self.assertIn('set_var("NVFOREVER_HOME", &home)', android)
         # The crash-test switches are read out of that same home, before any thread starts.
-        self.assertIn("crate::odin::crash_tests::apply(&home)", android)
+        self.assertIn("crate::fork::crash_tests::apply(&home)", android)
 
     def test_the_data_path_file_and_default_folder_are_the_same_on_both_sides(self):
-        launcher = text("crates/nvf-launcher/src/odin.rs")
+        launcher = text("crates/nvf-launcher/src/fork.rs")
         for java, rust in (("DATA_PATH", "DATA_PATH_FILE"), ("SHARED_DATA", "SHARED_DATA")):
             value = re.search(rf'pub const {rust}: &str = "([^"]*)"', launcher).group(1)
             self.assertEqual(java_constant(self.java, java), value)
@@ -71,8 +71,8 @@ class CrashTestSwitchTests(unittest.TestCase):
     """
 
     def setUp(self):
-        self.java = text("android/app/src/main/java/org/nvforever/android/OdinCrashTests.java")
-        self.rust = text("engine/nvforever/src/odin/crash_tests.rs")
+        self.java = text("android/app/src/main/java/org/nvforever/android/ForkCrashTests.java")
+        self.rust = text("engine/nvforever/src/fork/crash_tests.rs")
 
     def test_both_sides_have_the_same_switches_in_the_same_order(self):
         java = re.findall(r'new Switch\("([a-z0-9-]+)"', self.java)
@@ -100,7 +100,7 @@ class CrashTestSwitchTests(unittest.TestCase):
 
 
 class GpuDriverTests(unittest.TestCase):
-    """The launcher writes the driver choice and the engine opens it (docs/odin-drivers.md).
+    """The launcher writes the driver choice and the engine opens it (docs/fork-drivers.md).
 
     One folder and three field names in two languages. A disagreement here means the player
     chooses a driver, the launcher says so, and every start quietly runs on the system one.
@@ -108,7 +108,7 @@ class GpuDriverTests(unittest.TestCase):
 
     def setUp(self):
         self.java = text("android/app/src/main/java/org/nvforever/android/GpuDrivers.java")
-        self.rust = text("engine/nvforever/src/odin/gpu_driver.rs")
+        self.rust = text("engine/nvforever/src/fork/gpu_driver.rs")
 
     def test_both_sides_use_the_same_folder_in_private_storage(self):
         rust = re.search(r'pub const DIR: &str = "([^"]*)"', self.rust).group(1)
@@ -130,10 +130,10 @@ class GpuDriverTests(unittest.TestCase):
         android = text("engine/nvforever/src/android.rs")
         # In prepare, after the crash-test switches (whose validation row it reads) and
         # before any Vulkan instance exists.
-        self.assertIn("crate::odin::gpu_driver::start(&files)", android)
+        self.assertIn("crate::fork::gpu_driver::start(&files)", android)
         self.assertLess(android.index("crash_tests::apply"), android.index("gpu_driver::start"))
         # A run that asks for a restart was alive, so its marker says nothing about the driver.
-        self.assertIn("crate::odin::gpu_driver::restarting()", android)
+        self.assertIn("crate::fork::gpu_driver::restarting()", android)
 
     def test_the_loader_is_built_from_pinned_sources_and_never_committed(self):
         workflow = text(".github/workflows/fork-android.yml")

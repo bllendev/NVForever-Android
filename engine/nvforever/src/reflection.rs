@@ -349,7 +349,7 @@ fn read_water_pixels(mut commands: Commands, cache: Res<WaterCache>, mut px: Res
             commands.entity(entity).despawn();
         }
         let Some(counter) = counter else { return };
-        crate::odin::gpu_recorder::mark(crate::odin::gpu_recorder::ring::feature::WATER_PIXELS_READBACK);
+        crate::fork::gpu_recorder::mark(crate::fork::gpu_recorder::ring::feature::WATER_PIXELS_READBACK);
         let entity = commands.spawn((Name::new("Water pixel readback"), Readback::buffer(counter.clone()), ReadbackDiagnosticLabel("water-pixels"))).observe(
             |ev: On<ReadbackComplete>, probe: Res<WaterProbe>, mut px: ResMut<WaterPixels>, time: Res<Time<Real>>| {
                 if let Some(sample) = WaterSample::decode(&ev.data) {
@@ -673,7 +673,7 @@ fn update_reflection(
     };
     cache.set_reflection_plane(&mut materials, plane);
     if height.is_some() {
-        crate::odin::gpu_recorder::mark(crate::odin::gpu_recorder::ring::feature::WATER_REFLECTION);
+        crate::fork::gpu_recorder::mark(crate::fork::gpu_recorder::ring::feature::WATER_REFLECTION);
     }
     if camera.is_active != height.is_some() {
         camera.is_active = height.is_some();

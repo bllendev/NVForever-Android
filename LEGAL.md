@@ -177,7 +177,7 @@ mirrored or bundled by the project.
 
 The Android fork's APK carries `libVkLayer_khronos_validation.so`, the Khronos Group's
 Vulkan validation layer, for one of the launcher's crash tests
-([docs/odin-debug.md](docs/odin-debug.md)). It is **licensed Apache-2.0 by the Khronos
+([docs/fork-debug.md](docs/fork-debug.md)). It is **licensed Apache-2.0 by the Khronos
 Group and its contributors**, is no part of NVForever and is never committed to this
 repository: the fork's APK workflow downloads it from a pinned
 [Vulkan-ValidationLayers](https://github.com/KhronosGroup/Vulkan-ValidationLayers) release,
@@ -186,7 +186,7 @@ one library unchanged. Its licence text travels with the Khronos release it came
 
 The Android fork's APK also carries `libadrenotools.so` and its four hook libraries, which let
 the game open a Vulkan driver the player installed themselves
-([docs/odin-drivers.md](docs/odin-drivers.md)).
+([docs/fork-drivers.md](docs/fork-drivers.md)).
 [libadrenotools](https://github.com/bylaws/libadrenotools) and its
 [liblinkernsbypass](https://github.com/bylaws/liblinkernsbypass) submodule are **BSD-2-Clause,
 copyright their authors**, are no part of NVForever and are never committed to this repository:

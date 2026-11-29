@@ -250,7 +250,7 @@ fn radio_volumes_fonts_colours_and_the_health_bar() {
     assert_eq!(n(&mut g, "GetEnemyHealthTarget"), f64::from(MARK));
 }
 
-/// The fork's guard on the interface colours (`fnv_game::odin::ui_colour`): a script asking
+/// The fork's guard on the interface colours (`fnv_game::fork::ui_colour`): a script asking
 /// for 0,0,0 is ignored and the player's colour is kept, and what a script reads back is the
 /// colour the engine draws [design: the owner, 2026-11-28, the Odin's black HUD].
 #[test]
@@ -258,7 +258,7 @@ fn the_interface_colour_guard_keeps_the_players_colour() {
     let f = fixture();
     let mut g = game(&f);
     // The engine draws green: a script reads that, not the table's amber.
-    fnv_game::odin::ui_colour::told(&mut g, [26, 255, 128], [46, 207, 255]);
+    fnv_game::fork::ui_colour::told(&mut g, [26, 255, 128], [46, 207, 255]);
     assert_eq!(n(&mut g, "GetSystemColor 1"), f64::from(0x1A_FF80_u32));
     assert_eq!(n(&mut g, "GetSystemColor 4"), f64::from(0x2E_CFFF_u32));
     assert_eq!(n(&mut g, "GetSystemColor 2"), f64::from(0xFF_432A_u32), "the HUD's alternate colour is still the table's");

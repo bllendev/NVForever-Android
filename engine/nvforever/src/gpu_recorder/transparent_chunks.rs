@@ -23,7 +23,7 @@
 //! **The switch.** `NVF_GPU_BREADCRUMB_CHUNKS` *and* `NVF_GPU_BREADCRUMBS`: the chunks exist
 //! to be marked, and the markers come from [`super::breadcrumbs`]. They are the Advanced
 //! page's "GPU breadcrumbs inside the transparent pass" and "GPU breadcrumbs" rows, the
-//! first greyed until the second is on (`crate::odin::crash_tests`). Off, this module adds no
+//! first greyed until the second is on (`crate::fork::crash_tests`). Off, this module adds no
 //! system and allocates nothing, and Bevy's own `main_transparent_pass_3d` draws the phase as
 //! it always does.
 //!
@@ -72,14 +72,14 @@ pub const NODE_PREFIX: &str = "nvf transparent chunk ";
 
 /// The variable the switch is read from, named once in the fork's switch table.
 fn env() -> &'static str {
-    crate::odin::crash_tests::env("gpu-breadcrumb-chunks")
+    crate::fork::crash_tests::env("gpu-breadcrumb-chunks")
 }
 
 /// Whether this run was asked to cut the transparent pass into chunks. Both switches: the
 /// chunks are only worth cutting to put a marker between them.
 pub fn on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::breadcrumbs::requested() && crate::odin::crash_tests::gpu_breadcrumb_chunks())
+    *ON.get_or_init(|| super::breadcrumbs::requested() && crate::fork::crash_tests::gpu_breadcrumb_chunks())
 }
 
 /// The marker name of chunk `index`, from the fixed set [`MAX_CHUNKS`] long.

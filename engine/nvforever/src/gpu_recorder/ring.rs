@@ -9,7 +9,7 @@
 pub const FRAMES: usize = 128;
 
 /// The optional work a frame did, one bit each. A bit is set by
-/// [`crate::odin::gpu_recorder::mark`] from the system that does the work, so "set" means that
+/// [`crate::fork::gpu_recorder::mark`] from the system that does the work, so "set" means that
 /// system ran in (or within a frame of) the recorded frame, not that a particular GPU pass
 /// was submitted.
 pub mod feature {

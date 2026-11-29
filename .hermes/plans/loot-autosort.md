@@ -27,13 +27,13 @@ interpreter of our own, and the sort is the same code LOOT ships.
 
 ## The masters-first rule stays a hard constraint
 
-`odin::order::sorted` is a stable topological sort on the `MAST` headers that keeps the input
+`fork::order::sorted` is a stable topological sort on the `MAST` headers that keeps the input
 order wherever it can. So the pipeline is:
 
 1. the plugins in `plugins.txt` whose file exists -> libloot `sort_plugins`;
 2. the result put back into the full list, with the entries that have no file left where they
    are;
-3. that whole order fed through `odin::order::sorted`, which cannot be argued with.
+3. that whole order fed through `fork::order::sorted`, which cannot be argued with.
 
 Step 3 is what makes libloot advisory: if a masterlist rule ever asked for an order that puts
 a master under its plugin, the masters win and the engine still loads every plugin. With no
@@ -53,11 +53,11 @@ network and no cache, step 1 is skipped and the answer is exactly today's Sort m
 
 ## Where the code lives
 
-- Rust: `crates/nvf-launcher/src/odin/loot.rs` (fork-owned), beside `masters.rs` / `order.rs`.
+- Rust: `crates/nvf-launcher/src/fork/loot.rs` (fork-owned), beside `masters.rs` / `order.rs`.
 - The fetch is **not** new plumbing: `mobile::request` already takes a
   `get: FnMut(&str) -> Result<String, String>` that the JNI layer routes to
   `MobileLauncher.getHttps` (Java `HttpsURLConnection`, redirect-limited, timed out, capped).
-  The only hook is passing that `get` into `odin::handle`.
-- Java: `OdinLauncher.autoSort()` on a background thread (upstream's own pattern for
+  The only hook is passing that `get` into `fork::handle`.
+- Java: `ForkLauncher.autoSort()` on a background thread (upstream's own pattern for
   `check_update` / `fetch_news`), then the confirm sheet on the UI thread.
-- Words: `OdinLoadOrder` (plain Java, tested on a plain JDK).
+- Words: `ForkLoadOrder` (plain Java, tested on a plain JDK).

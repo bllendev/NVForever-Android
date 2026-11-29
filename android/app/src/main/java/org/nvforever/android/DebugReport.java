@@ -59,7 +59,7 @@ final class DebugReport {
             out.write("\nNo engine run log yet.\n");
             // A start that was refused (no game folder, a load order that cannot work) returns
             // before the engine opens a run log, and the only thing it leaves is this
-            // (odin/start_log.rs). Without it the export would be the header alone.
+            // (fork/start_log.rs). Without it the export would be the header alone.
             File start = newestStart(files, null);
             if (start != null) append(start, out, false);
             return;

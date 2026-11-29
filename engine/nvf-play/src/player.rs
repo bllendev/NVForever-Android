@@ -1088,8 +1088,8 @@ type LookContext<'w, 's> = (
     Option<Res<'w, crate::pad::TouchDeviceSwitch>>,
     Option<Res<'w, crate::controller_aim::Options>>,
     Option<Res<'w, crate::aim_zoom::AimZoom>>,
-    // The Android fork's row that lets a controller have the gyro too (crate::odin).
-    Option<Res<'w, crate::odin::controller_gyro::Options>>,
+    // The Android fork's row that lets a controller have the gyro too (crate::fork).
+    Option<Res<'w, crate::fork::controller_gyro::Options>>,
 );
 
 /// How fast the Smooth Camera tweak's look catches up with the input, per second (ours)
@@ -1194,8 +1194,8 @@ pub(crate) fn mouse_look(
         None => delta,
     };
     // Keyboard and Mouse is upstream's own answer; the Android fork's row is what can also
-    // admit the gyro with a controller in hand (crate::odin::controller_gyro).
-    let gyro_radians = if crate::odin::controller_gyro::look_allows(pad_gyro.as_deref(), bindings.device)
+    // admit the gyro with a controller in hand (crate::fork::controller_gyro).
+    let gyro_radians = if crate::fork::controller_gyro::look_allows(pad_gyro.as_deref(), bindings.device)
         && !dialogue
         && touch_switch.as_deref().is_none_or(crate::pad::TouchDeviceSwitch::allows_actions)
     {

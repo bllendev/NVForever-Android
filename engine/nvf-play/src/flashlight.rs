@@ -123,7 +123,7 @@ impl Plugin for FlashlightPlugin {
     }
 }
 
-// The fork's `wrist` parameter is this system's eighth (`crate::odin`'s glance, docs/fork.md).
+// The fork's `wrist` parameter is this system's eighth (`crate::fork`'s glance, docs/fork.md).
 #[allow(clippy::too_many_arguments)]
 pub fn menu_key(
     input: ControlInput,

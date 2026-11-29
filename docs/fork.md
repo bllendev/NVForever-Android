@@ -29,40 +29,40 @@ Everything, including every part the fork used to have of its own:
 | what | where | why |
 | --- | --- | --- |
 | the application id `org.nvforever.android.odin` | `android/gradle.properties` (`nvfApplicationId`) | the owner's install upgrades in place, and upstream's APK and this one never overwrite each other |
-| the engine home `<internal files>/NVForever` | `engine/nvforever/src/odin/home.rs`, `OdinFork.HOME` | every install of the fork keeps its saves, `NVForever.ini`, `plugins.txt` and logs there |
-| the game folder read in place | `crates/nvf-launcher/src/odin.rs`, `OdinStorage`, `OdinFolderPicker`, the manifest's `MANAGE_EXTERNAL_STORAGE` | upstream's importer needs free space equal to the game folder and hides the copy from every file manager |
-| save backup and restore to `Download/NVForever-backups/<date>/` | `SaveBackup.java`, `OdinLauncher` | saves live where no file app can reach them and uninstalling deletes them; upstream's own doc says to export them and gives no way to |
-| Export debug log, Copy debug summary, and the line about a run that ended unexpectedly | `DebugReport.java`, `OdinLauncher`, `odin::last_run_note` | without it a tester needs `adb` to send anything at all |
-| a Load save list | `odin::saves`, `odin::chosen_save`, `OdinLauncher` | upstream has Continue and a preview card but no way to pick an older save |
-| a gamepad that works the whole launcher | `OdinLauncher` | upstream's launcher has no `KeyEvent`, `onKeyDown` or focus handling: it is touch only |
-| the device gyro with a controller in hand | `engine/nvf-play/src/odin/controller_gyro.rs` | upstream's gyro is a touch feature that a selected controller cancels, so on a handheld with sticks it does nothing (the owner, 2026-11-26) |
-| the memory diagnostics | `engine/nvforever/src/odin/{proc_mem,alloc,mem_log}.rs` | the owner's 2026-11-24 run died on a 67,600-byte allocation with 10 GB free; nothing upstream has can see a mapping-count ceiling |
-| the crash-test switches | `engine/nvforever/src/odin/crash_tests.rs`, `OdinCrashTests.java`, `OdinAdvanced.java` | the device loses its GPU in play, and narrowing that down means leaving one drawn feature out at a time, on the device (docs/odin-debug.md) |
+| the engine home `<internal files>/NVForever` | `engine/nvforever/src/fork/home.rs`, `Fork.HOME` | every install of the fork keeps its saves, `NVForever.ini`, `plugins.txt` and logs there |
+| the game folder read in place | `crates/nvf-launcher/src/fork.rs`, `ForkStorage`, `ForkFolderPicker`, the manifest's `MANAGE_EXTERNAL_STORAGE` | upstream's importer needs free space equal to the game folder and hides the copy from every file manager |
+| save backup and restore to `Download/NVForever-backups/<date>/` | `SaveBackup.java`, `ForkLauncher` | saves live where no file app can reach them and uninstalling deletes them; upstream's own doc says to export them and gives no way to |
+| Export debug log, Copy debug summary, and the line about a run that ended unexpectedly | `DebugReport.java`, `ForkLauncher`, `fork::last_run_note` | without it a tester needs `adb` to send anything at all |
+| a Load save list | `fork::saves`, `fork::chosen_save`, `ForkLauncher` | upstream has Continue and a preview card but no way to pick an older save |
+| a gamepad that works the whole launcher | `ForkLauncher` | upstream's launcher has no `KeyEvent`, `onKeyDown` or focus handling: it is touch only |
+| the device gyro with a controller in hand | `engine/nvf-play/src/fork/controller_gyro.rs` | upstream's gyro is a touch feature that a selected controller cancels, so on a handheld with sticks it does nothing (the owner, 2026-11-26) |
+| the memory diagnostics | `engine/nvforever/src/fork/{proc_mem,alloc,mem_log}.rs` | the owner's 2026-11-24 run died on a 67,600-byte allocation with 10 GB free; nothing upstream has can see a mapping-count ceiling |
+| the crash-test switches | `engine/nvforever/src/fork/crash_tests.rs`, `ForkCrashTests.java`, `ForkAdvanced.java` | the device loses its GPU in play, and narrowing that down means leaving one drawn feature out at a time, on the device (docs/fork-debug.md) |
 | the GPU flight recorder, breadcrumbs and the device-fault query | `engine/nvforever/src/gpu_recorder/`, the vendored `bevy_render` | upstream's loss says one line and nothing about which node the GPU was in |
-| the Khronos validation layer in the APK | `.github/workflows/fork-android.yml`, `engine/nvforever/src/odin/vulkan_validation.rs` | the only thing that can say whether the API use before the loss was valid |
-| a Vulkan driver the player installed (Mesa Turnip through libadrenotools) | `engine/nvforever/src/odin/gpu_driver.rs`, the vendored `wgpu-hal`, `GpuDrivers.java`, `android/app/src/main/cpp/CMakeLists.txt` | the vendor driver is the one suspect behind the device's loss that no crash test can rule out (docs/odin-drivers.md) |
+| the Khronos validation layer in the APK | `.github/workflows/fork-android.yml`, `engine/nvforever/src/fork/vulkan_validation.rs` | the only thing that can say whether the API use before the loss was valid |
+| a Vulkan driver the player installed (Mesa Turnip through libadrenotools) | `engine/nvforever/src/fork/gpu_driver.rs`, the vendored `wgpu-hal`, `GpuDrivers.java`, `android/app/src/main/cpp/CMakeLists.txt` | the vendor driver is the one suspect behind the device's loss that no crash test can rule out (docs/fork-drivers.md) |
 | a debug variant beside the release one | `android/app/build.gradle` (`applicationIdSuffix '.debug'`) | a test build with its own saves |
 | the signed, verified, published APK | `.github/workflows/fork-android.yml` | upstream publishes an unsigned release and a debug-signed test APK, and builds the Rust at `opt-level = 1` |
 | 16 KB ELF load alignment | `tools/android/verify_apk.py` | upstream's check accepts 4 KB, which does not load on a 16 KB-page device (Android 15) |
-| the updater pointed at this repository | `crates/nvf-launcher/src/odin.rs` | upstream's fails closed on a different package name and signer, which is exactly what this fork is |
+| the updater pointed at this repository | `crates/nvf-launcher/src/fork.rs` | upstream's fails closed on a different package name and signer, which is exactly what this fork is |
 | the rebase workflows | `.github/workflows/upstream-{sync,promote}.yml` | the stack is replayed, so it needs replaying every day and promoting by hand |
 | the live glance at the Pip-Boy | `engine/nvf-play/src/wrist_{arm,hud,live,local,page}.rs`, `engine/nvforever/src/wrist_screen.rs` (its `framing` module holds the arms view, the drop and the side) | the owner's live wrist map: the device raised on the arm with the game still running, which is what he plays with on the Odin |
 | Quick Loot scrolled with the D-pad | `engine/nvf-play/src/quick_loot_dpad.rs` | on a controller the list could only be scrolled with the look stick |
 | Hide HUD Key: Keep Quick Loot | the `tweak-hide-hud-quick-loot` row | "just the HUD gone but Quick Loot to stay" |
-| the compact density on a handheld | `OdinCompact.java`, `OdinLauncher` (the card columns, the slim plugin rows) | upstream draws for a phone held upright: four rows fill the Odin's screen and everything else is under the fold ("the menu is too bulky and shows very little", 2026-11-27) |
-| missing masters, and the one tap that clears them | `crates/nvf-launcher/src/odin/masters.rs`, `OdinLauncher` | a plugin whose master is not loaded takes the game down in the load, which is what the owner's mods did; the start is refused instead |
-| a master that loads after its plugin, and Sort masters first | `crates/nvf-launcher/src/odin/{masters,order}.rs`, `OdinLoadOrder.java`, `OdinLauncher` | the owner's load order of 2026-11-28 had the DLC masters under thirty mod `.esm` files that need them: every master enabled, so the missing-master check passed, and the engine then left 31 plugins out (YUP among them) and the game started looking fine without them. That is now the same refusal, with one tap that sorts rather than turning mods off |
-| Auto sort (LOOT rules), and Undo last sort | `crates/nvf-launcher/src/odin/loot.rs`, `odin/order.rs` (`write_order`, `undo`), `OdinLoadOrder.java`, `OdinLauncher` | Sort masters first can only read what a plugin's own header says. A patch that has to load after the mod it patches, two mods that edit the same cell, a flora overhaul that has to load last: none of that is in any header, and LOOT's masterlist is where it is written. This is LOOT's own sorting library (`libloot`) over LOOT's own masterlist, with the masters-first rules still having the last word, so the rules can choose between loadable orders and never make an unloadable one |
-| the plugins the engine left out at the last start | `crates/nvf-launcher/src/odin.rs` (`left_out_note`), `OdinLauncher` | the engine leaves a plugin it cannot load out and goes on playing, so a mod can be silently absent for a whole playthrough; Home and the debug report say how many |
-| the interface colour guard, and the script that asked named in the log | `crates/fnv-game/src/odin/ui_colour.rs`, `engine/nvf-play/src/odin/ui_colour.rs` | the owner's 2026-11-28 run had a black HUD, black menus and a black Pip-Boy screen with the launcher set to Amber: a mod's script called SetSystemColor for interfaces 1, 4 and 5 with 0,0,0, because the numbers it passed came from its own config file, which was read as missing. A drawn black node cannot be recoloured, so the interface stayed black for the whole session, and the log did not name the script. Now 0,0,0 keeps the player's colour and names the script, and a colour a script reads back is the one the engine draws. The file an older build had already poisoned is put right as well: the owner's test.13 run drew black from the first frame, on the main menu before any save, because `NVForever.ini` held `hud-colour=Amber` over `hud-red=0`, `hud-green=0`, `hud-blue=0` and the channel rows are read after the choice. A named colour now wins over whatever the channels hold, a `Custom` with every channel 0 loads as Amber, the two rows read the colour the player took rather than the one being drawn, so a script's never lands in the file, and a start says which colours it settled on |
-| the start log | `engine/nvforever/src/odin/start_log.rs`, `DebugReport.java` | a start the engine refuses returns before the run log is open, so Export debug log had nothing at all to export |
+| the compact density on a handheld | `ForkCompact.java`, `ForkLauncher` (the card columns, the slim plugin rows) | upstream draws for a phone held upright: four rows fill the Odin's screen and everything else is under the fold ("the menu is too bulky and shows very little", 2026-11-27) |
+| missing masters, and the one tap that clears them | `crates/nvf-launcher/src/fork/masters.rs`, `ForkLauncher` | a plugin whose master is not loaded takes the game down in the load, which is what the owner's mods did; the start is refused instead |
+| a master that loads after its plugin, and Sort masters first | `crates/nvf-launcher/src/fork/{masters,order}.rs`, `ForkLoadOrder.java`, `ForkLauncher` | the owner's load order of 2026-11-28 had the DLC masters under thirty mod `.esm` files that need them: every master enabled, so the missing-master check passed, and the engine then left 31 plugins out (YUP among them) and the game started looking fine without them. That is now the same refusal, with one tap that sorts rather than turning mods off |
+| Auto sort (LOOT rules), and Undo last sort | `crates/nvf-launcher/src/fork/loot.rs`, `fork/order.rs` (`write_order`, `undo`), `ForkLoadOrder.java`, `ForkLauncher` | Sort masters first can only read what a plugin's own header says. A patch that has to load after the mod it patches, two mods that edit the same cell, a flora overhaul that has to load last: none of that is in any header, and LOOT's masterlist is where it is written. This is LOOT's own sorting library (`libloot`) over LOOT's own masterlist, with the masters-first rules still having the last word, so the rules can choose between loadable orders and never make an unloadable one |
+| the plugins the engine left out at the last start | `crates/nvf-launcher/src/fork.rs` (`left_out_note`), `ForkLauncher` | the engine leaves a plugin it cannot load out and goes on playing, so a mod can be silently absent for a whole playthrough; Home and the debug report say how many |
+| the interface colour guard, and the script that asked named in the log | `crates/fnv-game/src/fork/ui_colour.rs`, `engine/nvf-play/src/fork/ui_colour.rs` | the owner's 2026-11-28 run had a black HUD, black menus and a black Pip-Boy screen with the launcher set to Amber: a mod's script called SetSystemColor for interfaces 1, 4 and 5 with 0,0,0, because the numbers it passed came from its own config file, which was read as missing. A drawn black node cannot be recoloured, so the interface stayed black for the whole session, and the log did not name the script. Now 0,0,0 keeps the player's colour and names the script, and a colour a script reads back is the one the engine draws. The file an older build had already poisoned is put right as well: the owner's test.13 run drew black from the first frame, on the main menu before any save, because `NVForever.ini` held `hud-colour=Amber` over `hud-red=0`, `hud-green=0`, `hud-blue=0` and the channel rows are read after the choice. A named colour now wins over whatever the channels hold, a `Custom` with every channel 0 loads as Amber, the two rows read the colour the player took rather than the one being drawn, so a script's never lands in the file, and a start says which colours it settled on |
+| the start log | `engine/nvforever/src/fork/start_log.rs`, `DebugReport.java` | a start the engine refuses returns before the run log is open, so Export debug log had nothing at all to export |
 
 Phases 2 to 4, with the old stack's commits to port from, are in
 `.hermes/plans/android-base-phases.md`.
 
-`docs/odin-debug.md` is the fork's own page for the crash tests and the GPU diagnostics:
+`docs/fork-debug.md` is the fork's own page for the crash tests and the GPU diagnostics:
 what to turn on when the device dies again, and what the run log then says.
-`docs/odin-drivers.md` is the page for a Vulkan driver the player installed (Mesa Turnip
+`docs/fork-drivers.md` is the page for a Vulkan driver the player installed (Mesa Turnip
 through libadrenotools): the launcher's rows, how a driver is opened, and the fallback that
 takes the next start back to the system driver.
 
@@ -76,24 +76,36 @@ file is the one that is right.
 The cost of carrying this fork is the number of **upstream lines** it changes, because every
 one of them is a line a rebase can conflict on. So:
 
-- the fork's code lives in files of its own: `engine/nvforever/src/odin/`,
-  `engine/nvf-play/src/odin/`, `engine/nvforever/src/gpu_recorder/` and
-  `engine/nvforever/src/wrist_screen.rs` (both declared from `odin/mod.rs` with a `#[path]`,
+- the fork's code lives in files of its own: `engine/nvforever/src/fork/`,
+  `engine/nvf-play/src/fork/`, `engine/nvforever/src/gpu_recorder/` and
+  `engine/nvforever/src/wrist_screen.rs` (both declared from `fork/mod.rs` with a `#[path]`,
   kept by those names because their log lines and docs use them),
   `engine/nvf-play/src/wrist_{arm,hud,live,local,page}.rs`,
-  `engine/nvf-play/src/quick_loot_dpad.rs`, `crates/nvf-launcher/src/odin.rs`,
-  `crates/fnv-game/src/odin/` (`ui_colour.rs`),
-  `android/.../OdinFork.java`, `android/.../OdinStorage.java`, `android/.../OdinLauncher.java`,
-  `android/.../OdinFolderPicker.java`, `android/.../SaveBackup.java`, `android/.../DebugReport.java`,
-  `android/.../OdinCrashTests.java`, `android/.../OdinAdvanced.java`, `android/.../GpuDrivers.java`,
-  `android/.../OdinCompact.java`, `android/.../OdinLoadOrder.java`,
-  `crates/nvf-launcher/src/odin/masters.rs`, `crates/nvf-launcher/src/odin/order.rs`,
-  `crates/nvf-launcher/src/odin/loot.rs`,
-  `engine/nvforever/src/odin/start_log.rs`,
+  `engine/nvf-play/src/quick_loot_dpad.rs`, `crates/nvf-launcher/src/fork.rs`,
+  `crates/fnv-game/src/fork/` (`ui_colour.rs`),
+  `android/.../Fork.java`, `android/.../ForkStorage.java`, `android/.../ForkLauncher.java`,
+  `android/.../ForkFolderPicker.java`, `android/.../SaveBackup.java`, `android/.../DebugReport.java`,
+  `android/.../ForkCrashTests.java`, `android/.../ForkAdvanced.java`, `android/.../GpuDrivers.java`,
+  `android/.../ForkCompact.java`, `android/.../ForkLoadOrder.java`,
+  `crates/nvf-launcher/src/fork/masters.rs`, `crates/nvf-launcher/src/fork/order.rs`,
+  `crates/nvf-launcher/src/fork/loot.rs`,
+  `engine/nvforever/src/fork/start_log.rs`,
   `android/app/src/main/cpp/CMakeLists.txt`, `android/tests/*Test.java` (the fork's),
   `tools/android/tests/test_fork.py`, `.github/workflows/fork-android.yml`;
 - an upstream file gets a **hook**: one or two lines that call into those files;
 - a hook that grows a body is moved back into a fork-owned file, leaving the call behind.
+
+Those files are named for what they are: a `fork` module in Rust (`crate::fork`,
+`nvforever::fork`, so a log target reads `nvforever::fork::gpu_driver`) and a `Fork*` class in
+Java. Almost none of this code is specific to the AYN Odin, which is only the device the owner
+plays on; the name says "the fork's own code, kept apart from upstream's so a rebase has
+nothing to conflict on" (renamed from `odin`/`Odin*`, 2026-11-29). What keeps the Odin name is
+what an install, a save or a signed build would break without: the application id
+`org.nvforever.android.odin` and its `.debug` variant, the signing secrets
+(`ODIN_KEYSTORE_*`), the settings key `odin-controller-gyro-v1`, the Advanced page's
+`odin-advanced.txt` in the engine home, the `-odin.<n>` version revision with its tags and
+asset names, the `odin/*` branches, and the gamepad mapping for the device itself in the
+vendored `gamecontrollerdb.txt`. Prose that says Odin means the device.
 
 The hooks, in full, as of this stack (rebased onto upstream `6b7015970`, 2026-11-27). "lines"
 counts production lines only: where the fork also added tests to an upstream file's own
@@ -102,36 +114,36 @@ conflicts on.
 
 | upstream file | lines | the hook |
 | --- | :-: | --- |
-| `engine/nvforever/src/main.rs` | 3 | `pub mod odin;`, `odin::mem_log::MemoryLogPlugin` in the Android plugin list, and `odin::wrist_screen::WristScreenPlugin` in the play branch's |
-| `engine/nvforever/src/android.rs` | 1 block, 1 line | `NVFOREVER_HOME` joins `odin::home::DIR`, `odin::start_log::capture` on the same home, `odin::crash_tests::apply` and `odin::gpu_driver::start` on the files folder; `odin::gpu_driver::restarting` in `restart` |
-| `engine/nvforever/src/crash.rs` | 6 blocks | `SaysWhenEmpty` wraps `odin::alloc::BACKEND`; `odin::proc_mem::dump_once` on a failed allocation; `odin::gpu_recorder`'s `note_lost`, `log_dump_once` and `report_section` on the two lost-device paths |
-| `engine/nvforever/src/dlss/mod.rs` | 1 | the renderer's instance flags go through `odin::vulkan_validation::instance_flags` |
-| `engine/nvforever/src/reports/mod.rs` | 1 block | `odin::vulkan_validation::log_directives` joins the run log's filter |
-| `vats_highlight.rs`, `particles.rs`, `effect_particles.rs`, `decals.rs`, `heat_haze.rs`, `pipboy_arm.rs` | 1 gate each | `odin::crash_tests` |
-| `particles.rs`, `effect_particles.rs`, `decals.rs` | 1 call each | `odin::gpu_recorder::transparent_chunks::tag` |
-| `cloud_shadows.rs`, `minimap_render.rs`, `reflection.rs`, `ssao.rs`, `sun_heightfield.rs`, `terrain_shadows.rs`, `vats_highlight.rs` | 1 `mark` each (2 in `ssao.rs` and `terrain_shadows.rs`) | `odin::gpu_recorder::mark` |
-| `engine/nvf-assets/src/{lib,nif_material,particles}.rs` | 3 blocks | `nif_material::no_soft_particles`, the crash test `nvf_assets` cannot reach `odin` for; in `lib.rs` two names added to upstream's one-line `pub use nif_material::{…}`, which is why that line conflicts on every upstream addition to it |
+| `engine/nvforever/src/main.rs` | 3 | `pub mod fork;`, `fork::mem_log::MemoryLogPlugin` in the Android plugin list, and `fork::wrist_screen::WristScreenPlugin` in the play branch's |
+| `engine/nvforever/src/android.rs` | 1 block, 1 line | `NVFOREVER_HOME` joins `fork::home::DIR`, `fork::start_log::capture` on the same home, `fork::crash_tests::apply` and `fork::gpu_driver::start` on the files folder; `fork::gpu_driver::restarting` in `restart` |
+| `engine/nvforever/src/crash.rs` | 6 blocks | `SaysWhenEmpty` wraps `fork::alloc::BACKEND`; `fork::proc_mem::dump_once` on a failed allocation; `fork::gpu_recorder`'s `note_lost`, `log_dump_once` and `report_section` on the two lost-device paths |
+| `engine/nvforever/src/dlss/mod.rs` | 1 | the renderer's instance flags go through `fork::vulkan_validation::instance_flags` |
+| `engine/nvforever/src/reports/mod.rs` | 1 block | `fork::vulkan_validation::log_directives` joins the run log's filter |
+| `vats_highlight.rs`, `particles.rs`, `effect_particles.rs`, `decals.rs`, `heat_haze.rs`, `pipboy_arm.rs` | 1 gate each | `fork::crash_tests` |
+| `particles.rs`, `effect_particles.rs`, `decals.rs` | 1 call each | `fork::gpu_recorder::transparent_chunks::tag` |
+| `cloud_shadows.rs`, `minimap_render.rs`, `reflection.rs`, `ssao.rs`, `sun_heightfield.rs`, `terrain_shadows.rs`, `vats_highlight.rs` | 1 `mark` each (2 in `ssao.rs` and `terrain_shadows.rs`) | `fork::gpu_recorder::mark` |
+| `engine/nvf-assets/src/{lib,nif_material,particles}.rs` | 3 blocks | `nif_material::no_soft_particles`, the crash test `nvf_assets` cannot reach `fork` for; in `lib.rs` two names added to upstream's one-line `pub use nif_material::{…}`, which is why that line conflicts on every upstream addition to it |
 | the vendored `bevy_render` | 6 blocks | the breadcrumbs, the upload and readback counters and the readback label (`engine/vendor/README.md`) |
 | the vendored `wgpu-hal` | 2 blocks | `set_android_vk_get_instance_proc_addr` and the entry the Vulkan instance is built from (`engine/vendor/README.md`) |
-| `engine/nvforever/Cargo.toml` | 2 blocks | `libc` and the optional `mimalloc` on Android, the `odin-mimalloc` feature |
-| `engine/nvforever/src/touch/gyro.rs` | 4 blocks | `odin::controller_gyro::install`, its `poll` parameter, and three terms of `poll` |
-| `engine/nvf-play/src/lib.rs` | 1 | `pub mod odin;` |
-| `engine/nvf-play/src/player.rs` | 2 | `odin::controller_gyro::look_allows` in the look route's device gate |
+| `engine/nvforever/Cargo.toml` | 2 blocks | `libc` and the optional `mimalloc` on Android, the `fork-mimalloc` feature |
+| `engine/nvforever/src/touch/gyro.rs` | 4 blocks | `fork::controller_gyro::install`, its `poll` parameter, and three terms of `poll` |
+| `engine/nvf-play/src/lib.rs` | 1 | `pub mod fork;` |
+| `engine/nvf-play/src/player.rs` | 2 | `fork::controller_gyro::look_allows` in the look route's device gate |
 | `crates/nvf-settings-layout/src/lib.rs` | 3 | `odin-controller-gyro-v1` in two sections and in `NEEDS`, and the glance's eight `wrist-*` rows |
 | `engine/nvf-play/src/settings_layout.rs` | 8 rows | the glance's rows in `KNOWN`, and `hide-hud-quick-loot` in the tweak-order string |
 | `engine/nvf-play/src/tweaks.rs` | 4 blocks | `hide_hud_keeps_quick_loot`: the field, its default, its `switch!` row and the `HudHidden` term it feeds |
-| `engine/nvf-android/Cargo.toml` | 1 block | the `odin-mimalloc` feature passed through to `nvforever` |
-| `crates/nvf-launcher/src/lib.rs` | 1 | `pub mod odin;` |
-| `crates/nvf-launcher/src/mobile.rs` | 7 blocks | `odin::adopt(home)` at the top of `request`; four fork fields in `State` (the last of them `odin::left_out_note`); `Request::Odin` and its arm (which passes upstream's own `get` through, so Auto sort fetches LOOT's rules with `MobileLauncher.getHttps` and nothing here opens a socket); `Request::Start`'s `save` field and `odin::chosen_save`; `odin::masters::refuse_start` in the same arm; `REPO_DOWNLOADS` is `odin::DOWNLOADS`; `odin::apk_for_this_app` in the asset filter |
+| `engine/nvf-android/Cargo.toml` | 1 block | the `fork-mimalloc` feature passed through to `nvforever` |
+| `crates/nvf-launcher/src/lib.rs` | 1 | `pub mod fork;` |
+| `crates/nvf-launcher/src/mobile.rs` | 7 blocks | `fork::adopt(home)` at the top of `request`; four fork fields in `State` (the last of them `fork::left_out_note`); `Request::Fork` and its arm (which passes upstream's own `get` through, so Auto sort fetches LOOT's rules with `MobileLauncher.getHttps` and nothing here opens a socket); `Request::Start`'s `save` field and `fork::chosen_save`; `fork::masters::refuse_start` in the same arm; `REPO_DOWNLOADS` is `fork::DOWNLOADS`; `fork::apk_for_this_app` in the asset filter |
 | `crates/nvf-launcher/Cargo.toml` | 2 blocks | the optional `libloot` and `dep:libloot` on the `mobile` feature, so Auto sort's dependency tree is the Android build's only (LOOT's sorting library, GPL-3.0-or-later, pure Rust) |
-| `android/.../MobileLauncher.java` | 12 words, 18 lines | `OdinFork.home`; upstream's builders, palette and pages stop being `private`; the `odin` field; one call per page, the focus ring, the two render hooks and `OdinAdvanced.attach` on the build line; every size in `label`, `tap`, `space`, `add`, `addBar`, `card`, the header and the save preview goes through `OdinCompact`; `card` adds into `odin.cardParent`, a settings heading into `odin.heading`; the plugin loop and the start refusal are one call each |
-| `android/.../LauncherActivity.java` | 4 blocks | `OdinFork.home` twice, `OdinStorage.promptIfNeeded`, the three key and motion overrides, the export and driver-zip results, the save a start loads |
-| `crates/nvf-launcher/src/news.rs` | 1 | `RELEASES` is `odin::RELEASES` |
+| `android/.../MobileLauncher.java` | 12 words, 18 lines | `Fork.home`; upstream's builders, palette and pages stop being `private`; the `fork` field; one call per page, the focus ring, the two render hooks and `ForkAdvanced.attach` on the build line; every size in `label`, `tap`, `space`, `add`, `addBar`, `card`, the header and the save preview goes through `ForkCompact`; `card` adds into `fork.cardParent`, a settings heading into `fork.heading`; the plugin loop and the start refusal are one call each |
+| `android/.../LauncherActivity.java` | 4 blocks | `Fork.home` twice, `ForkStorage.promptIfNeeded`, the three key and motion overrides, the export and driver-zip results, the save a start loads |
+| `crates/nvf-launcher/src/news.rs` | 1 | `RELEASES` is `fork::RELEASES` |
 | `android/app/build.gradle` | 5 blocks | the application id property, the debug suffix, the `-odin.<n>` revision, and libadrenotools' CMake build when its sources are there |
 | `android/app/src/main/AndroidManifest.xml` | 3 | the storage permissions |
 | `tools/android/build.py` | 2 blocks | `--profile` and `--variant` |
 | `tools/android/verify_apk.py` | 2 blocks | the 16 KB alignment |
-| `engine/nvforever/src/player_body.rs` | 3 blocks, 1 use, + 53 test lines | `use crate::odin::wrist_screen::framing` and two calls on it (the arms view, the drop and the side; the numbers themselves are fork-owned since 2026-11-27); `place_lens` takes the view's own frame; `drive_body` reads `wrist_arm::WristLive` out of its last parameter tuple |
+| `engine/nvforever/src/player_body.rs` | 3 blocks, 1 use, + 53 test lines | `use crate::fork::wrist_screen::framing` and two calls on it (the arms view, the drop and the side; the numbers themselves are fork-owned since 2026-11-27); `place_lens` takes the view's own frame; `drive_body` reads `wrist_arm::WristLive` out of its last parameter tuple |
 | `engine/nvforever/src/view_sway.rs` | 1 fn, + 26 test lines | `faded`, the pose held rigidly while the glance is up. Kept here, not moved: eight lines of code on upstream's own `SwayPose`, tested beside upstream's sway tests with their `busy` helper |
 | `engine/nvforever/src/pipboy_controls.rs` | 1 block | the tab knob follows the glance's page |
 | `engine/nvf-play/src/lib.rs` | 2 blocks | the `wrist_*` and `quick_loot_dpad` modules, and the three glance plugins |
@@ -143,13 +155,13 @@ conflicts on.
 | `engine/nvf-play/src/pipboy/data{,/model,/outline}.rs` | 4 blocks | `outline::cast` shared with `wrist_local`, `MapPicture` for `WorldMap`, two visibility widenings |
 | `engine/nvf-play/src/reticle.rs` | 1 | the crosshair goes while the glance is up |
 | `engine/nvf-play/src/interface.rs` | 1 | `own_texture` is public, for the glance's map picture |
-| `engine/nvf-play/src/script_switches.rs` | 1 | `odin::ui_colour::tell`: the colours the engine draws, told to the game every frame |
-| `engine/nvf-play/src/ui_colour.rs` | 1 | `odin::ui_colour::install` in the plugin: the INI's two colour rows read so that a named colour wins over the channels under it |
-| `crates/fnv-game/src/lib.rs` | 1 | `pub mod odin;` |
-| `crates/fnv-game/src/nvse_other.rs` | 1 | the `odin_colour` field of `OtherState` |
-| `crates/fnv-game/src/nvse_jip9.rs` | 2 | SetSystemColor's bookkeeping is one call into `odin::ui_colour::set` |
-| `crates/fnv-game/src/nvse_jg8.rs` | 1 | GetSystemColor's fallback is `odin::ui_colour::current` |
-| `crates/fnv-game/src/nvse_settings.rs` | 1 block | the INI's `[Interface]` colour keys read `odin::ui_colour::ini_colour` |
+| `engine/nvf-play/src/script_switches.rs` | 1 | `fork::ui_colour::tell`: the colours the engine draws, told to the game every frame |
+| `engine/nvf-play/src/ui_colour.rs` | 1 | `fork::ui_colour::install` in the plugin: the INI's two colour rows read so that a named colour wins over the channels under it |
+| `crates/fnv-game/src/lib.rs` | 1 | `pub mod fork;` |
+| `crates/fnv-game/src/nvse_other.rs` | 1 | the `fork_colour` field of `OtherState` |
+| `crates/fnv-game/src/nvse_jip9.rs` | 2 | SetSystemColor's bookkeeping is one call into `fork::ui_colour::set` |
+| `crates/fnv-game/src/nvse_jg8.rs` | 1 | GetSystemColor's fallback is `fork::ui_colour::current` |
+| `crates/fnv-game/src/nvse_settings.rs` | 1 block | the INI's `[Interface]` colour keys read `fork::ui_colour::ini_colour` |
 | `crates/fnv-game/src/mod_files.rs` | 2 words | `ModFiles::read` matches each part of the path in any case (`on_disk_any_case`, which the crate's other readers already use), so a mod's `Config` INI is found on a case-sensitive file system. Not a hook: a one-word fix worth offering upstream |
 
 `git diff upstream/main -- engine crates android tools` should stay about that size. When one
@@ -191,7 +203,7 @@ them in the top class below, and none in `android/`:
    touched neither Java file nor `mobile.rs`. When it does touch them, the hook to re-place is
    one call per page in `render()`, the two render hooks, the three key and motion overrides
    and the widened visibility of upstream's builders and palette; everything behind them is in
-   `OdinLauncher`.
+   `ForkLauncher`.
 6. `crates/nvf-launcher/src/mobile.rs` and `news.rs`. One line each; expect to re-place rather
    than re-apply.
 7. `tools/android/{build.py,verify_apk.py}`. Upstream's own tooling. The alignment constant and
@@ -253,7 +265,7 @@ matters:
     `NVF_LOOT_MASTERLIST` / `NVF_LOOT_PRELUDE`, so no check ever needs that file in the tree.
 
 The masters-first rules are a **hard constraint** on top of whatever the rules say
-(`odin::order::sorted` runs last, over LOOT's proposed order). A masterlist rule can choose
+(`fork::order::sorted` runs last, over LOOT's proposed order). A masterlist rule can choose
 between orders the engine can load; it can never produce one the engine would silently drop
 plugins out of, which is the whole reason the Mods page has these rows at all. When the masters
 pass has to overrule the rules, the sheet says how many plugins it moved again.
@@ -344,7 +356,7 @@ Rules of thumb:
 - If a commit of ours has become upstream's own work, drop it from the stack and say so in the
   sync pull request.
 - Checks before promoting: `cargo check -p nvf-android --target aarch64-linux-android`,
-  `cargo test -p nvforever --lib -- odin`,
+  `cargo test -p nvforever --lib -- fork`,
   `cargo test -p nvf-launcher --no-default-features --features mobile --lib`,
   `python -m unittest discover -s tools/android/tests`, the Java controls the APK workflow
   runs, and a desktop `cargo build -p nvforever --bin nvforever` with a real run of it.

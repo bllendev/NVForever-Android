@@ -23,11 +23,11 @@ pub struct Sampled {
     /// figure above is the GPU's. A leak of ours is a number that only ever rises; the
     /// out-of-memory abort of 2026-11-22 had the GPU's own flat throughout.
     pub rss_bytes: Option<u64>,
-    /// What the process says of its own memory on Android (`odin::proc_mem`): the address
+    /// What the process says of its own memory on Android (`fork::proc_mem`): the address
     /// space and resident set, the mappings against `vm.max_map_count`, and the allocator's
     /// own figures. `None` everywhere else. The out-of-memory abort of 2026-11-24 failed a
     /// 64 KB allocation with 10 GB of the phone free, which only these can explain.
-    pub proc_mem: Option<crate::odin::proc_mem::ProcMem>,
+    pub proc_mem: Option<crate::fork::proc_mem::ProcMem>,
 }
 
 pub(super) const MB: f64 = 1024.0 * 1024.0;
@@ -52,8 +52,8 @@ impl Sampled {
             parts.push(format!("resident {:.0} MB", mb(rss)));
         }
         // Android's own figures last: they are the longest, and they are the ones an
-        // out-of-memory abort is read back against (`odin::proc_mem`).
-        if let Some(text) = self.proc_mem.as_ref().map(crate::odin::proc_mem::ProcMem::text).filter(|t| !t.is_empty()) {
+        // out-of-memory abort is read back against (`fork::proc_mem`).
+        if let Some(text) = self.proc_mem.as_ref().map(crate::fork::proc_mem::ProcMem::text).filter(|t| !t.is_empty()) {
             parts.push(text);
         }
         if parts.is_empty() {
