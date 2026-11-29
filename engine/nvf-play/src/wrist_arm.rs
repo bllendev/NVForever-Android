@@ -810,7 +810,7 @@ fn read_facts(
     let Some(state) = rt.game.quests.get(&id) else { return f };
     let mut best: Option<(i32, String)> = None;
     for (i, o) in &state.objectives {
-        if !o.displayed || o.completed || def.objectives.get(i).is_none() {
+        if !o.displayed || o.completed || !def.objectives.contains_key(i) {
             continue;
         }
         if best.as_ref().is_some_and(|(at, _)| at >= i) {
@@ -829,6 +829,13 @@ fn read_facts(
     f
 }
 
+/// The Pip-Boy, the player's controls and any open menu, as [`decide`] takes them: a Bevy
+/// system takes at most 16 parameters, so they travel as one tuple (upstream's `LookContext`).
+pub(crate) type MenuContext<'w> = (Option<Res<'w, crate::pipboy::PipBoy>>, Option<Res<'w, PlayerControl>>, Option<Res<'w, crate::menu::ActiveMenu>>, Option<Res<'w, crate::pipboy::glance::Glance>>);
+
+/// Where the player is, as [`decide`] and `wrist_local::build` take it.
+pub(crate) type PlaceContext<'w> = (Option<Res<'w, crate::Location>>, Option<Res<'w, crate::PlayWorld>>, Option<Res<'w, Player>>);
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn decide(
     time: Res<Time<Real>>,
@@ -837,8 +844,8 @@ pub(crate) fn decide(
     close: Option<Res<crate::wrist_local::WristMap>>,
     state: Res<State<crate::PlayState>>,
     input: ControlInput,
-    (pip, control, active, upstream_glance): (Option<Res<crate::pipboy::PipBoy>>, Option<Res<PlayerControl>>, Option<Res<crate::menu::ActiveMenu>>, Option<Res<crate::pipboy::glance::Glance>>),
-    (location, world, player): (Option<Res<crate::Location>>, Option<Res<crate::PlayWorld>>, Option<Res<Player>>),
+    (pip, control, active, upstream_glance): MenuContext<'_>,
+    (location, world, player): PlaceContext<'_>,
     (vats, kill_cam): (Option<Res<crate::vats_mode::VatsMode>>, Option<Res<crate::kill_cam::KillCam>>),
     (hold, near): (Option<Res<crate::flashlight::MenuKeyHold>>, Option<Res<crate::compass::CompassNear>>),
     mut maps: Local<Maps>,

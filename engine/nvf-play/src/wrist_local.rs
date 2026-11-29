@@ -190,7 +190,7 @@ impl Plugin for WristLocalPlugin {
 pub(crate) fn build(
     wrist: Option<Res<crate::wrist_arm::WristLive>>,
     mut map: ResMut<WristMap>,
-    (location, world, player): (Option<Res<crate::Location>>, Option<Res<crate::PlayWorld>>, Option<Res<crate::player::Player>>),
+    (location, world, player): crate::wrist_arm::PlaceContext<'_>,
     phys: Option<ResMut<crate::phys::PhysState>>,
 ) {
     // Nothing while the glance is down or the player asked for the worldspace's picture:
