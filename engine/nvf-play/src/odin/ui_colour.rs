@@ -31,6 +31,12 @@
 //!   black saved as the player's colour), and it draws an interface that cannot be
 //!   recoloured, so it loads as Amber with a line saying so. No other custom colour is
 //!   touched.
+//!
+//! And what wrote those zeros into the file is fixed as well: the two rows read [`Chosen`],
+//! the colour the player took, so a colour a script set reaches what is drawn and nothing
+//! else. It is a change for the run, never his setting, and no write of `NVForever.ini`
+//! keeps it. With a named colour chosen, the channels written are that preset's, so the file
+//! cannot come to disagree with itself again.
 
 use crate::interface::{hud_rgb, pipboy_rgb};
 use crate::settings::{add_ini_migration, SettingsFile, SECTION};
@@ -42,6 +48,32 @@ use fnv_install::{guard_write, ini_get, ini_set};
 /// and the Pip-Boy's screens' (interface 4).
 pub fn tell(game: &mut fnv_game::game::Game) {
     fnv_game::odin::ui_colour::told(game, hud_rgb(), pipboy_rgb());
+}
+
+/// The two colours as the player chose them, which is what the settings page's rows read and
+/// what `NVForever.ini` keeps (module notes): 0 the HUD's and the menus', 1 the Pip-Boy's
+/// screens'. What is drawn is `crate::interface`'s pair, which a script may set on its own.
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chosen(pub [[u8; 3]; 2]);
+
+impl Default for Chosen {
+    /// The colours as the start left them (the defaults, or a test aid's), before the INI is
+    /// read and before any script runs.
+    fn default() -> Self {
+        Chosen([hud_rgb(), pipboy_rgb()])
+    }
+}
+
+/// Colour `which`'s value for the settings page, the INI and the test aids: the player's,
+/// never a script's. Without `crate::ui_colour`'s plugin (a world of a test), what is drawn.
+pub fn chosen(world: &World, which: usize) -> [u8; 3] {
+    world.get_resource::<Chosen>().map_or_else(|| Chosen::default().0[which], |c| c.0[which])
+}
+
+/// The player took colour `which`: his setting from now on. What is drawn is the caller's to
+/// set (`crate::ui_colour`'s `set_rgb`, which does both).
+pub fn chose(world: &mut World, which: usize, rgb: [u8; 3]) {
+    world.get_resource_or_insert_with(Chosen::default).0[which] = rgb;
 }
 
 /// Each colour's list row with its three channel rows, as `crate::ui_colour` registers them:
@@ -143,6 +175,7 @@ fn settled(file: Option<Res<SettingsFile>>) {
 
 /// The fork's part of `crate::ui_colour::UiColourPlugin`, which calls it in one line.
 pub fn install(app: &mut App) {
+    app.init_resource::<Chosen>();
     // One migration for both rows; the key it is registered under is only what a second
     // registration of the same owner would replace.
     add_ini_migration(app, ROWS[0].0, repaired_ini);
@@ -277,6 +310,30 @@ mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(channels(&text, "hud-colour"), AMBER_RGB, "the file holds the preset's channels now");
         assert_eq!(channels(&text, "pipboy-colour"), AMBER_RGB);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_colour_a_script_set_is_never_written_as_the_players() {
+        let _colours = crate::interface::colours_at(AMBER_RGB, AMBER_RGB);
+        let path = temp_ini("script");
+        let mut app = App::new();
+        app.insert_resource(SettingsFile(Some(path.clone())));
+        app.add_plugins(crate::ui_colour::UiColourPlugin);
+        // A mod's script: SetSystemColor reaches the engine through `script_switches`, which
+        // sets what is drawn and nothing else (`fnv_game::odin::ui_colour` holds the guard
+        // that would have refused 0,0,0).
+        crate::interface::set_hud_rgb([0, 0, 1]);
+        // The player takes the other colour, which writes every row to the INI.
+        let row = app.world().resource::<crate::settings::Settings>().index("pipboy-colour").expect("the row is registered");
+        assert!(crate::settings::pick(app.world_mut(), row, PRESETS[1].0));
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(value(&text, "hud-colour"), "Amber", "a script's colour is not the player's");
+        assert_eq!(channels(&text, "hud-colour"), AMBER_RGB, "nor are its channels");
+        assert_eq!(value(&text, "pipboy-colour"), PRESETS[1].0);
+        assert_eq!(channels(&text, "pipboy-colour"), PRESETS[1].1, "a named colour writes that preset's channels");
+        assert_eq!(crate::interface::hud_rgb(), [0, 0, 1], "what is drawn is still the script's");
+        assert_eq!(chosen(app.world(), 0), AMBER_RGB, "the row keeps the player's");
         std::fs::remove_file(path).unwrap();
     }
 
