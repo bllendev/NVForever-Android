@@ -1,6 +1,6 @@
 # The APK's one piece of C/C++: libadrenotools and its hook libraries, for the launcher's
 # optional Graphics driver choice (a Mesa Turnip build the player supplies;
-# docs/odin-drivers.md). The game itself is Rust, built by tools/android/build.py, and is not
+# docs/fork-drivers.md). The game itself is Rust, built by tools/android/build.py, and is not
 # touched by any of this.
 #
 # libadrenotools (BSD-2-Clause, bylaws/libadrenotools) and its liblinkernsbypass submodule

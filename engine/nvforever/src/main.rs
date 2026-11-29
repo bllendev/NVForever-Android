@@ -25,8 +25,8 @@ macro_rules! eprintln {
 
 mod activators;
 /// The Android fork's own code, in files of its own (docs/fork.md). The hooks that reach it
-/// are listed there and in `odin/mod.rs`. Public, as the fork's platform shells reach it.
-pub mod odin;
+/// are listed there and in `fork/mod.rs`. Public, as the fork's platform shells reach it.
+pub mod fork;
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(any(target_os = "android", test))]
@@ -2132,8 +2132,8 @@ fn run_with_args(line: Vec<String>) -> AppExit {
     // DefaultPlugins (anti_lag.rs, nv_low_latency.rs).
     app.add_plugins(anti_lag::AntiLagInitPlugin);
     // The Android fork, before DefaultPlugins for the same reason: VK_EXT_device_fault, so a
-    // lost device can say what faulted (odin/, docs/fork.md).
-    odin::init(&mut app);
+    // lost device can say what faulted (fork/, docs/fork.md).
+    fork::init(&mut app);
     // The upscaler this run starts with, before the renderer exists: Streamline must be loaded
     // and initialised before the Vulkan instance is made (dlss/, #2198), so the settings' INI is
     // read here by the rows' own rules and precedence, as `apply_stored` applies them at
@@ -2645,11 +2645,11 @@ fn run_with_args(line: Vec<String>) -> AppExit {
             // The Vigor Tester's machine: its camera and lights, the room behind it.
             app.add_plugins(vigor_view::VigorViewPlugin);
             app.add_plugins((player_body::PlayerBodyPlugin { first_person_body: args.first_person_body, weapon_sway: !args.no_weapon_sway, head_bob: args.head_bob, weapon_lower: !args.no_weapon_lower, true_iron_sights: !args.no_true_iron_sights }, stealth_field::StealthFieldPlugin, pipboy_arm::PipBoyArmPlugin, deaths::DeathsPlugin, limbs::LimbsPlugin, ragdoll::RagdollPlugin, swing_traps::SwingTrapsPlugin, wrecks::WrecksPlugin, shot_fx::ShotFxPlugin, particles::ParticlesPlugin, dismember::DismemberPlugin, grass_fire_fx::GrassFireFxPlugin, pipboy_check::PipBoyCheckPlugin));
-            // The fork's live glance at the Pip-Boy (odin/mod.rs, wrist_screen.rs): only a
+            // The fork's live glance at the Pip-Boy (fork/mod.rs, wrist_screen.rs): only a
             // run that plays has a body to raise it on, and it is inert unless the player
             // opts in. Its systems name what they run after and before, so going in here
             // changes nothing else.
-            app.add_plugins(odin::wrist_screen::WristScreenPlugin);
+            app.add_plugins(fork::wrist_screen::WristScreenPlugin);
             app.insert_resource(nvf_play::aim_zoom::Scope3d { on: args.scope_3d, lens: false });
             // Advanced Movement's parts are off unless switched on, Advanced Recoil on under
             // the Global Toggle [design: the owner, 2026-11-16, "make sure all advanced
@@ -3007,8 +3007,8 @@ fn run_with_args(line: Vec<String>) -> AppExit {
         benchmark::install(&mut app, job, launched);
     }
     // The Android fork's own plugins, last: every one of them orders its systems against
-    // named sets, so nothing about when they run depends on this (odin/, docs/fork.md).
-    odin::before_run(&mut app);
+    // named sets, so nothing about when they run depends on this (fork/, docs/fork.md).
+    fork::before_run(&mut app);
     let exit = app.run();
     // The device-polling thread ended and waited for before anything else (gpu_poll.rs, #1825):
     // on Linux a thread still polling while `main` returns faults inside the GPU driver's

@@ -44,23 +44,23 @@ pub fn prepare() -> Result<Vec<String>, String> {
         .internal_data_path()
         .ok_or("Android internal files directory is unavailable")?;
     // Before the engine starts any threads. Saves/logs and the imported game are separate.
-    // The folder's name is the Android fork's (`odin::home`): every install of the fork
+    // The folder's name is the Android fork's (`fork::home`): every install of the fork
     // already keeps its saves there.
-    let home = files.join(crate::odin::home::DIR);
+    let home = files.join(crate::fork::home::DIR);
     std::env::set_var("NVFOREVER_HOME", &home);
     // Everything this process prints, from here until the run log opens, into a file beside
     // the run logs: a start that is refused (no game folder, a plugin list that cannot load)
     // returns long before `crash::install`, and its words would otherwise be lost
-    // (`odin::start_log`).
-    crate::odin::start_log::capture(&home);
+    // (`fork::start_log`).
+    crate::fork::start_log::capture(&home);
     // The crash-test switches the launcher's Advanced page wrote, as the variables the
-    // engine's gates read (`odin::crash_tests`). Nothing when the file names none of them.
-    crate::odin::crash_tests::apply(&home);
+    // engine's gates read (`fork::crash_tests`). Nothing when the file names none of them.
+    crate::fork::crash_tests::apply(&home);
     // A Vulkan driver the player installed themselves, opened before the renderer exists and
-    // skipped when the last start on it did not survive (`odin::gpu_driver`). Nothing at all
+    // skipped when the last start on it did not survive (`fork::gpu_driver`). Nothing at all
     // when the launcher selected none; after `crash_tests::apply`, whose validation switch it
     // reads.
-    let _ = crate::odin::gpu_driver::start(&files);
+    let _ = crate::fork::gpu_driver::start(&files);
     std::env::set_var("NVF_REPORTS", "0");
     std::env::set_var("WGPU_BACKEND", "vulkan");
     std::env::set_var(
@@ -85,8 +85,8 @@ pub fn prepare() -> Result<Vec<String>, String> {
 /// Restart the separate game process through the Android launcher, never an executable.
 pub fn restart(args: &[String]) -> Result<(), String> {
     // This run is well enough to ask for another one, so its start marker says nothing about
-    // the driver and must not make the next start fall back (`odin::gpu_driver`).
-    crate::odin::gpu_driver::restarting();
+    // the driver and must not make the next start fall back (`fork::gpu_driver`).
+    crate::fork::gpu_driver::restarting();
     let json = serde_json::to_string(args).map_err(|e| e.to_string())?;
     let result = activity_string("restartEngine", Some(&json))?;
     if result.is_empty() {

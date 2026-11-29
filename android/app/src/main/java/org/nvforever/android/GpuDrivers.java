@@ -20,7 +20,7 @@ import java.util.zip.ZipInputStream;
  * The Vulkan drivers the player installed themselves, and which of them the next game start
  * uses. NVForever ships no driver: the player supplies a driver zip in the emulator format (a
  * single .so, optionally with meta.json naming it), and the game opens it through libadrenotools
- * ({@code engine/nvforever/src/odin/gpu_driver.rs}, docs/odin-drivers.md).
+ * ({@code engine/nvforever/src/fork/gpu_driver.rs}, docs/fork-drivers.md).
  *
  * <p>Everything lives in the app's private storage, which is what libadrenotools requires: a
  * driver on shared storage could be rewritten by any app, so dlopen refuses it.
@@ -46,7 +46,7 @@ import java.util.zip.ZipInputStream;
  * <p>This class is plain Java over {@link File} and an {@link InputStream}, so it is compiled
  * and tested without an Android platform ({@code android/tests/GpuDriversTest.java}); the
  * launcher's page passes in {@code getFilesDir()} and opens the picked zip ({@link
- * OdinLauncher}).
+ * ForkLauncher}).
  */
 final class GpuDrivers {
     /** The folder below the app's files folder, as the engine's {@code gpu_driver::DIR}. */

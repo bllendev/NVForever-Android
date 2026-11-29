@@ -51,7 +51,7 @@ final class MobileLauncher {
     static { System.loadLibrary("nvf_android"); }
     private static native String request(String home, String payload) throws IOException;
 
-    // Load save is the fork's page (OdinLauncher); the rest are upstream's.
+    // Load save is the fork's page (ForkLauncher); the rest are upstream's.
     enum Page {
         HOME("Home"), SAVES("Load save"), SETTINGS("Settings"), MODS("Mods"), GAME("Game folder");
         final String label;
@@ -79,12 +79,12 @@ final class MobileLauncher {
     private final Runnable checkGameExit = this::watchGameExit;
 
     /** The rows the Android fork adds, and the gamepad that works them (docs/fork.md). */
-    final OdinLauncher odin;
+    final ForkLauncher fork;
 
     MobileLauncher(LauncherActivity activity) throws IOException, JSONException {
         this.activity = activity;
-        odin = new OdinLauncher(activity, this);
-        home = OdinFork.home(activity.getFilesDir()).getAbsolutePath();
+        fork = new ForkLauncher(activity, this);
+        home = Fork.home(activity.getFilesDir()).getAbsolutePath();
         state = object("state");
         JSONObject palette = state.getJSONObject("theme");
         bg = color(palette, "bg"); panel = color(palette, "panel"); card = color(palette, "card");
@@ -105,12 +105,12 @@ final class MobileLauncher {
         icon.setImageResource(R.mipmap.ic_launcher);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setContentDescription("NVForever");
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(odin.scale(36)), dp(odin.scale(36)));
-        iconLp.rightMargin = dp(odin.pad(10));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(fork.scale(36)), dp(fork.scale(36)));
+        iconLp.rightMargin = dp(fork.pad(10));
         header.addView(icon, iconLp);
         TextView title = label("NVForever", 22, gold); title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.END);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(odin.scale(44)), 1)); title.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(fork.scale(44)), 1)); title.setGravity(Gravity.CENTER_VERTICAL);
         countdownBadge = column();
         countdownBadge.setGravity(Gravity.END);
         countdownBadge.setVisibility(View.GONE);
@@ -162,13 +162,13 @@ final class MobileLauncher {
 
     private static int color(JSONObject colors, String key) throws JSONException { return (int) colors.getLong(key); }
     int dp(float dp) { return Math.round(dp * activity.getResources().getDisplayMetrics().density); }
-    // The fork's compact density on a handheld: every size below goes through it (OdinCompact).
-    private void space(View view, int x, int y) { view.setPadding(dp(odin.pad(x)), dp(odin.pad(y)), dp(odin.pad(x)), dp(odin.pad(y))); }
+    // The fork's compact density on a handheld: every size below goes through it (ForkCompact).
+    private void space(View view, int x, int y) { view.setPadding(dp(fork.pad(x)), dp(fork.pad(y)), dp(fork.pad(x)), dp(fork.pad(y))); }
     LinearLayout column() { LinearLayout v = new LinearLayout(activity); v.setOrientation(LinearLayout.VERTICAL); return v; }
     LinearLayout row() { return new LinearLayout(activity); }
     TextView label(String value, int size, int color) {
         TextView v = new TextView(activity);
-        v.setText(value); v.setTextSize(odin.text(size)); v.setTextColor(color); v.setLineSpacing(dp(odin.pad(2)), 1f);
+        v.setText(value); v.setTextSize(fork.text(size)); v.setTextColor(color); v.setLineSpacing(dp(fork.pad(2)), 1f);
         return v;
     }
     private HorizontalScrollView horizontal(LinearLayout bar) {
@@ -178,29 +178,29 @@ final class MobileLauncher {
     }
     Button tap(String value, boolean primary, boolean enabled, Runnable click) {
         Button view = new Button(activity);
-        view.setAllCaps(false); view.setText(value); view.setTextSize(odin.text(15));
-        int tall = dp(odin.rowHeight());
+        view.setAllCaps(false); view.setText(value); view.setTextSize(fork.text(15));
+        int tall = dp(fork.rowHeight());
         view.setMinimumHeight(tall); view.setMinHeight(tall); view.setMinimumWidth(tall); space(view, 12, 4);
         view.setTextColor(primary && enabled ? onGold : enabled ? text : weak);
         GradientDrawable fill = new GradientDrawable(); fill.setColor(primary && enabled ? gold : button); fill.setCornerRadius(dp(8));
         view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffffff), fill, null));
         view.setEnabled(enabled); view.setOnClickListener(v -> click.run());
-        OdinLauncher.focusHighlight(view, fill, gold, Math.max(1, dp(2)));
+        ForkLauncher.focusHighlight(view, fill, gold, Math.max(1, dp(2)));
         return view;
     }
     void add(LinearLayout parent, View view) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(odin.gap()); parent.addView(view, lp);
+        lp.bottomMargin = dp(fork.gap()); parent.addView(view, lp);
     }
     private void addBar(LinearLayout bar, View view, boolean evenly) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(evenly ? 0 : -2, -2, evenly ? 1 : 0);
-        lp.setMargins(dp(odin.pad(4)), dp(odin.pad(2)), dp(odin.pad(4)), dp(odin.pad(2))); bar.addView(view, lp);
+        lp.setMargins(dp(fork.pad(4)), dp(fork.pad(2)), dp(fork.pad(4)), dp(fork.pad(2))); bar.addView(view, lp);
     }
     LinearLayout card(String title) {
         LinearLayout box = column(); space(box, 12, 10);
-        GradientDrawable fill = new GradientDrawable(); fill.setColor(card); fill.setCornerRadius(dp(odin.pad(10)));
-        // Compact, the cards are dealt into columns rather than stacked (OdinLauncher).
-        box.setBackground(fill); add(odin.cardParent(content), box);
+        GradientDrawable fill = new GradientDrawable(); fill.setColor(card); fill.setCornerRadius(dp(fork.pad(10)));
+        // Compact, the cards are dealt into columns rather than stacked (ForkLauncher).
+        box.setBackground(fill); add(fork.cardParent(content), box);
         if (!title.isEmpty()) add(box, label(title, 19, gold));
         return box;
     }
@@ -225,7 +225,7 @@ final class MobileLauncher {
         render();
         if (news == null && !newsFetching) fetchNews();
         if (!updateChecked && !updateChecking && state.optBoolean("newsEnabled", true)) checkForUpdates(false);
-        odin.afterRefresh();
+        fork.afterRefresh();
     }
     void pause() { resumed = false; root.removeCallbacks(tick); root.removeCallbacks(checkGameExit); }
     void resume() { resumed = true; updateCountdown(); watchGameExit(); }
@@ -237,7 +237,7 @@ final class MobileLauncher {
     }
     void validateImport(String path) throws IOException, JSONException { send("validate_import", "path", path); }
     String startArgs(boolean resume) throws IOException, JSONException { return startArgs(resume, null); }
-    /** `save`: the fork's Load save list picked one (OdinLauncher, crate::odin). */
+    /** `save`: the fork's Load save list picked one (ForkLauncher, crate::fork). */
     String startArgs(boolean resume, String save) throws IOException, JSONException {
         JSONArray args = save == null
             ? (JSONArray) send("start", "resume", resume)
@@ -247,8 +247,8 @@ final class MobileLauncher {
     }
     void startRefused(String error) {
         // A load order with missing masters is refused with a dialog that can clear it
-        // (OdinLauncher, crate::odin::masters).
-        if (odin.startRefused(error)) return;
+        // (ForkLauncher, crate::fork::masters).
+        if (fork.startRefused(error)) return;
         refresh(false, false, error);
         if (state.isNull("folder")) showGameFolder(error);
     }
@@ -261,7 +261,7 @@ final class MobileLauncher {
     void showGameFolder(String error) { page = Page.GAME; message = error; render(); }
 
     void render() {
-        odin.beforeRender();
+        fork.beforeRender();
         navigation.removeAllViews(); actions.removeAllViews(); content.removeAllViews();
         for (Page p : Page.values()) addBar(navigation, tap(p.label, p == page, true, () -> {
             if (page != p) { page = p; scroll.scrollTo(0, 0); render(); }
@@ -292,13 +292,13 @@ final class MobileLauncher {
         try {
             switch (page) {
                 case HOME -> homePage();
-                case SAVES -> odin.savesPage();
+                case SAVES -> fork.savesPage();
                 case SETTINGS -> settingsPage();
                 case MODS -> modsPage();
                 case GAME -> gamePage();
             }
         } catch (IOException | JSONException e) { message(e.getMessage() == null ? "Could not load this page." : e.getMessage()); }
-        odin.afterRender();
+        fork.afterRender();
     }
 
     private void addSavePreview(LinearLayout parent, JSONObject preview, boolean canPlay, boolean sideBySide) {
@@ -318,8 +318,8 @@ final class MobileLauncher {
                     ImageView thumb = new ImageView(activity);
                     thumb.setImageBitmap(bmp);
                     thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(odin.scale(84)), dp(odin.scale(48)));
-                    tlp.rightMargin = dp(odin.pad(8));
+                    LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(fork.scale(84)), dp(fork.scale(48)));
+                    tlp.rightMargin = dp(fork.pad(8));
                     box.addView(thumb, tlp);
                 }
             } catch (IllegalArgumentException ignored) {
@@ -356,20 +356,20 @@ final class MobileLauncher {
     private void gamePage() {
         LinearLayout box = card("Game folder");
         String folder = state.isNull("folder") ? null : state.optString("folder", null);
-        if (OdinFork.inPlaceFolder(activity.getExternalFilesDir(null), folder)) {
-            // The fork reads the player's own folder where it is (OdinFork, crate::odin).
+        if (Fork.inPlaceFolder(activity.getExternalFilesDir(null), folder)) {
+            // The fork reads the player's own folder where it is (Fork, crate::fork).
             add(box, label("Ready · reading your game files in place", 16, text));
             add(box, label(folder, 15, weak));
             add(box, label("Nothing is copied: NVForever reads this folder directly and never changes it. Importing a copy is still possible, but it needs free space for the whole game.", 15, weak));
-            odin.inPlaceRows(box);
+            fork.inPlaceRows(box);
             add(box, tap("Import a copy instead", false, editable(), activity::pickGame));
             return;
         }
-        add(box, label(state.isNull("folder") ? odin.noFolderLine() : "Ready · imported game files", 16, text));
+        add(box, label(state.isNull("folder") ? fork.noFolderLine() : "Ready · imported game files", 16, text));
         String note = state.optString("inPlaceNote", "");
         if (folder == null && !note.isEmpty()) add(box, label(note, 15, weak));
         add(box, label("Choose your Fallout: New Vegas folder or its Data folder. This makes a full copy in app storage and never changes your originals. Saves and settings are separate; uninstalling removes app files.", 15, weak));
-        odin.chooseFolderRow(box);
+        fork.chooseFolderRow(box);
         add(box, tap(state.isNull("folder") ? "Import game folder" : "Replace imported game folder", false, editable(), activity::pickGame));
     }
 
@@ -378,11 +378,11 @@ final class MobileLauncher {
         TextView build = label("Experimental build (" + activity.installedVersion() + ") · play with touch, a controller, or a keyboard and mouse.", 15, weak);
         add(about, build);
         // The fork's hidden Advanced section: a long press on the build line opens the
-        // crash-test switches, and it says here how many are on (OdinAdvanced).
-        OdinAdvanced.attach(activity, build, OdinFork.home(activity.getFilesDir()));
+        // crash-test switches, and it says here how many are on (ForkAdvanced).
+        ForkAdvanced.attach(activity, build, Fork.home(activity.getFilesDir()));
         if (state.isNull("folder")) add(about, tap("Set up a game folder", true, true, () -> showGameFolder("Import a complete game folder to enable Play.")));
         add(about, tap(updateChecking ? "Checking for updates…" : "Check for updates", false, !updateChecking && !updateDownloading, () -> checkForUpdates(true)));
-        odin.homeRows(about);
+        fork.homeRows(about);
         if (updateInfo != null && updateInfo.optBoolean("available", false)) {
             String nextVersion = updateInfo.optString("version", "");
             LinearLayout updateCard = card("Update available: v" + nextVersion);
@@ -844,7 +844,7 @@ final class MobileLauncher {
             if (!tab.equals(r.getString("tab"))) continue;
             any = true;
             String group = r.isNull("heading") ? "" : r.getString("heading");
-            if (!group.equals(heading) && !group.isEmpty()) odin.heading(content, label(group, 17, gold));
+            if (!group.equals(heading) && !group.isEmpty()) fork.heading(content, label(group, 17, gold));
             heading = group;
             LinearLayout box = card(r.getString("label"));
             String note = r.getString("note"); if (!note.isEmpty()) add(box, label(note, 14, weak));
@@ -882,8 +882,8 @@ final class MobileLauncher {
             }
         }
         if (!any && "Mobile".equals(tab)) add(content, label("The first normal Play or Continue publishes this build’s Mobile settings. Touch practice and layout editing open only in the game.", 16, weak));
-        // The fork's Graphics driver choice, on the Graphics tab only (OdinLauncher).
-        odin.settingsRows(tab);
+        // The fork's Graphics driver choice, on the Graphics tab only (ForkLauncher).
+        fork.settingsRows(tab);
     }
 
     private void slider(String title, String key, double value, JSONObject control) {
@@ -949,9 +949,9 @@ final class MobileLauncher {
         boolean haveGame = !state.isNull("folder");
         if (!haveGame) add(plugins, label("Import your game folder to manage its plugins.", 15, weak));
         // One slim row per plugin, the masters it is missing, and the load order first on a
-        // handheld (OdinLauncher, crate::odin::masters).
-        odin.pluginRows(plugins, items, haveGame);
-        odin.afterMods(content);
+        // handheld (ForkLauncher, crate::fork::masters).
+        fork.pluginRows(plugins, items, haveGame);
+        fork.afterMods(content);
     }
     void changePlugin(String name, String change) { act(() -> { send("plugin", "name", name, "change", change); renderHere(); }); }
     private interface Action { void run() throws IOException, JSONException; }

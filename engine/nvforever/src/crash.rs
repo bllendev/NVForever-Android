@@ -345,12 +345,12 @@ static ALLOC_FAILS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 /// fail-fast, which no exception filter sees (native_crash.rs), so the run log just stopped.
 /// Rust's own "memory allocation of N bytes failed" goes to the console only.
 ///
-/// What it wraps is `odin::alloc::BACKEND`: the system's allocator everywhere, or mimalloc
-/// in an `odin-mimalloc` build of the Android library (the fork's experiment, off by default).
+/// What it wraps is `fork::alloc::BACKEND`: the system's allocator everywhere, or mimalloc
+/// in a `fork-mimalloc` build of the Android library (the fork's experiment, off by default).
 pub struct SaysWhenEmpty;
 
-/// The allocator every call is handed to (`odin::alloc`).
-use crate::odin::alloc::BACKEND;
+/// The allocator every call is handed to (`fork::alloc`).
+use crate::fork::alloc::BACKEND;
 
 // SAFETY: every call goes to the backing allocator unchanged; a null answer is only noted.
 unsafe impl std::alloc::GlobalAlloc for SaysWhenEmpty {
@@ -410,8 +410,8 @@ fn alloc_failed(size: usize) {
         // The Android fork: once, what this process's own memory was doing when the first
         // allocation failed (the mappings against vm.max_map_count, the allocator's figures,
         // /proc/self/maps grouped by name). Nothing off Android, and nothing that allocates:
-        // there is no memory left to allocate with (`odin::proc_mem`).
-        crate::odin::proc_mem::dump_once(f, size);
+        // there is no memory left to allocate with (`fork::proc_mem`).
+        crate::fork::proc_mem::dump_once(f, size);
         let _ = f.flush();
     }
 }
@@ -465,8 +465,8 @@ fn note_device_lost(line: &str) {
             lost.get_or_insert_with(|| if what.is_empty() { "no reason given".to_string() } else { what.to_string() });
         }
         // The Android fork: ask the driver what faulted while the device is still there
-        // (odin/gpu_recorder). Logs nothing: this runs inside the log writer.
-        crate::odin::gpu_recorder::note_lost();
+        // (fork/gpu_recorder). Logs nothing: this runs inside the log writer.
+        crate::fork::gpu_recorder::note_lost();
     }
 }
 
@@ -788,12 +788,12 @@ fn set_hook() {
             }
             error!("render: the graphics device was lost ({what}); the panic below is its consequence and the game stops");
             // The Android fork: the flight recorder's frames and the driver's fault info,
-            // once (odin/gpu_recorder).
-            crate::odin::gpu_recorder::log_dump_once(what);
+            // once (fork/gpu_recorder).
+            crate::fork::gpu_recorder::log_dump_once(what);
         }
         let text = match &lost {
             Some(what) => {
-                report_text("the graphics driver", &lost_message(what), "reported by wgpu", &place, COMMAND.get().map_or("", |s| s.as_str()), run_log_path(), &(lost_backtrace(&thread, &location, &message, &backtrace) + &crate::odin::gpu_recorder::report_section()))
+                report_text("the graphics driver", &lost_message(what), "reported by wgpu", &place, COMMAND.get().map_or("", |s| s.as_str()), run_log_path(), &(lost_backtrace(&thread, &location, &message, &backtrace) + &crate::fork::gpu_recorder::report_section()))
             }
             None => report_text(&thread, &message, &location, &place, COMMAND.get().map_or("", |s| s.as_str()), run_log_path(), &backtrace),
         };
@@ -839,8 +839,8 @@ fn set_hook() {
 /// message as the panic hook's, so both group together.
 fn write_lost_report(what: &str) {
     let place = PLACE.try_lock().map(|p| p.clone()).unwrap_or_default();
-    // The Android fork adds the flight recorder's window under the loss (odin/gpu_recorder).
-    let backtrace = "none: no panic followed the loss".to_string() + &crate::odin::gpu_recorder::report_section();
+    // The Android fork adds the flight recorder's window under the loss (fork/gpu_recorder).
+    let backtrace = "none: no panic followed the loss".to_string() + &crate::fork::gpu_recorder::report_section();
     let text = report_text("the graphics driver", &lost_message(what), "reported by wgpu", &place, COMMAND.get().map_or("", |s| s.as_str()), run_log_path(), &backtrace);
     let Some(dir) = LOG_DIR.get() else { return };
     let when = stamp(now_secs());
@@ -910,9 +910,9 @@ fn render_error(error: &bevy::render::error_handler::RenderError, main: &mut Wor
         let what = device_lost().unwrap_or_else(|| error.description.clone());
         // The Android fork: wgpu may report the loss through this handler without a log line
         // the console writer saw (`note_device_lost`), so the driver is asked what faulted
-        // before the dump, and the dump is logged (odin/gpu_recorder).
-        crate::odin::gpu_recorder::note_lost();
-        crate::odin::gpu_recorder::log_dump_once(&what);
+        // before the dump, and the dump is logged (fork/gpu_recorder).
+        crate::fork::gpu_recorder::note_lost();
+        crate::fork::gpu_recorder::log_dump_once(&what);
         write_lost_report(&what);
         tell_player_at_start(DEVICE_LOST_TEXT, false);
     }

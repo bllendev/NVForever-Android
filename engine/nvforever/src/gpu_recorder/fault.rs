@@ -32,7 +32,7 @@ const EXTENSION: &CStr = vk::EXT_DEVICE_FAULT_NAME;
 
 /// `VK_EXT_DEVICE_FAULT=0`: the extension is never asked for.
 fn allowed() -> bool {
-    !crate::odin::env_off("NVF_VK_DEVICE_FAULT")
+    !crate::fork::env_off("NVF_VK_DEVICE_FAULT")
 }
 
 /// Marks, in Bevy's `AdditionalVulkanFeatures`, a device made with `VK_EXT_device_fault` on.

@@ -162,8 +162,8 @@ pub(super) struct State {
     timestamp: u64,
     polled: bool,
     /// The fork's controller-gyro row as it was last frame, so changing it discards the
-    /// sensor reference exactly as changing one of upstream's rows does (crate::odin).
-    pad: Option<crate::odin::controller_gyro::OnPad>,
+    /// sensor reference exactly as changing one of upstream's rows does (crate::fork).
+    pad: Option<crate::fork::controller_gyro::OnPad>,
     requested: bool,
     available: bool,
     error: bool,
@@ -323,8 +323,8 @@ pub(super) fn install(app: &mut App) {
         },
     );
     settings::set_choice_action(app, KEYS[5], |name| name == "Recenter now");
-    // The Android fork's row beside these: the gyro with a controller in hand (crate::odin).
-    crate::odin::controller_gyro::install(app);
+    // The Android fork's row beside these: the gyro with a controller in hand (crate::fork).
+    crate::fork::controller_gyro::install(app);
 }
 
 type CaptureContext<'w> = (
@@ -352,8 +352,8 @@ fn poll(
         MessageReader<bevy::window::AppLifecycle>,
         MessageReader<bevy::window::WindowFocused>,
     ),
-    // The Android fork's row, which can give the gyro to a controller (crate::odin).
-    pad_gyro: Option<Res<crate::odin::controller_gyro::Options>>,
+    // The Android fork's row, which can give the gyro to a controller (crate::fork).
+    pad_gyro: Option<Res<crate::fork::controller_gyro::Options>>,
 ) {
     look.radians = Vec2::ZERO;
     let viewport = windows
@@ -369,8 +369,8 @@ fn poll(
         .read()
         .any(|e| viewport.is_some_and(|(id, _)| e.window == id));
     // Upstream's gyro is a touch feature and cancels whenever a controller is selected; the
-    // fork's row is what admits it with a pad in hand instead (crate::odin::controller_gyro).
-    let pad = crate::odin::controller_gyro::on_pad(
+    // fork's row is what admits it with a pad in hand instead (crate::fork::controller_gyro).
+    let pad = crate::fork::controller_gyro::on_pad(
         pad_gyro.as_deref(),
         bindings.as_deref().map(|b| b.device),
     );
@@ -536,10 +536,10 @@ fn captions(
 #[path = "gyro/inversion_tests.rs"]
 mod inversion_tests;
 
-/// The Android fork's row, over this same sensor route (crate::odin::controller_gyro).
+/// The Android fork's row, over this same sensor route (crate::fork::controller_gyro).
 #[cfg(test)]
-#[path = "../odin/controller_gyro_tests.rs"]
-mod odin_controller_gyro_tests;
+#[path = "../fork/controller_gyro_tests.rs"]
+mod fork_controller_gyro_tests;
 
 #[cfg(test)]
 mod tests {

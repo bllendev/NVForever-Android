@@ -1070,8 +1070,8 @@ pub fn render_plugin(benchmarking: bool) -> bevy::render::RenderPlugin {
     let disabled_features = benchmarking.then_some(wgpu::Features::PIPELINE_STATISTICS_QUERY);
     bevy::render::RenderPlugin {
         // The Android fork's validation crash test adds VALIDATION and DEBUG here, and
-        // nothing at all with the switch off (odin/vulkan_validation.rs).
-        render_creation: bevy::render::settings::WgpuSettings { adapter_name, memory_hints, disabled_features, instance_flags: crate::odin::vulkan_validation::instance_flags(default()), ..default() }.into(),
+        // nothing at all with the switch off (fork/vulkan_validation.rs).
+        render_creation: bevy::render::settings::WgpuSettings { adapter_name, memory_hints, disabled_features, instance_flags: crate::fork::vulkan_validation::instance_flags(default()), ..default() }.into(),
         ..default()
     }
 }

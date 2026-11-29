@@ -18,7 +18,7 @@ mod modlist;
 pub mod mobile;
 pub mod news;
 /// What the Android fork adds to the launcher, in a file of its own (docs/fork.md).
-pub mod odin;
+pub mod fork;
 #[cfg(feature = "desktop")]
 mod reports;
 pub mod start;

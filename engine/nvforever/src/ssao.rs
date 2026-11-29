@@ -1697,7 +1697,7 @@ pub(crate) fn ao_pass(
     if (ao.before_fsr && upscaled) || ao.lighting.is_some() {
         return;
     }
-    crate::odin::gpu_recorder::mark(crate::odin::gpu_recorder::ring::feature::AO);
+    crate::fork::gpu_recorder::mark(crate::fork::gpu_recorder::ring::feature::AO);
     if !format_matches(target, ao.format) {
         return;
     }
@@ -1823,7 +1823,7 @@ pub(crate) fn ao_lighting_pass(
         bg_cache.clear_lighting();
         return;
     };
-    crate::odin::gpu_recorder::mark(crate::odin::gpu_recorder::ring::feature::AO_LIGHTING);
+    crate::fork::gpu_recorder::mark(crate::fork::gpu_recorder::ring::feature::AO_LIGHTING);
     let diagnostics = ctx.diagnostic_recorder();
     let diagnostics = diagnostics.as_deref();
     let span = diagnostics.time_span(ctx.command_encoder(), "nvf_ambient_occlusion");

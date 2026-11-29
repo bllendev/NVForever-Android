@@ -14570,9 +14570,9 @@ order = [[
 
 [[scenario]]
 name = "ui-colour-guard"
-source = "the owner's Odin run of 2026-11-28: a mod's script set interfaces 1, 4 and 5 to 0,0,0, because the numbers came from its own config file, which was read as missing, and the HUD, the menus and the Pip-Boy screen stayed black for the whole session (docs/fork.md; crates/fnv-game/src/odin/ui_colour.rs)"
+source = "the owner's Odin run of 2026-11-28: a mod's script set interfaces 1, 4 and 5 to 0,0,0, because the numbers came from its own config file, which was read as missing, and the HUD, the menus and the Pip-Boy screen stayed black for the whole session (docs/fork.md; crates/fnv-game/src/fork/ui_colour.rs)"
 areas = ["hud", "settings"]
-paths = ["crates/fnv-game/src/odin/ui_colour.rs", "crates/fnv-game/src/nvse_jip9.rs", "crates/fnv-game/src/nvse_jg8.rs", "engine/nvf-play/src/odin/ui_colour.rs", "engine/nvf-play/src/script_switches.rs", "engine/nvf-play/src/ui_colour.rs"]
+paths = ["crates/fnv-game/src/fork/ui_colour.rs", "crates/fnv-game/src/nvse_jip9.rs", "crates/fnv-game/src/nvse_jg8.rs", "engine/nvf-play/src/fork/ui_colour.rs", "engine/nvf-play/src/script_switches.rs", "engine/nvf-play/src/ui_colour.rs"]
 env = { NVF_PLAY_TEST_CONSOLE = "10:SetSystemColor 1 0 0 0;SetSystemColor 4 0 0 0;SetSystemColor 5 0 0 0;10.5:close;13:SetSystemColor 1 26 255 128;13.5:close" }
 args = ["--cell", "Goodsprings", "--play", "--no-voice", "--no-messages", "--pos=-68375,4800,8700"]
 run_seconds = 18
@@ -39094,9 +39094,9 @@ forbid = [
 
 [[scenario]]
 name = "gpu-driver-not-asked-for"
-source = "docs/odin-drivers.md (a Vulkan driver of the player's own, Android): with no driver selected the Android shell sets nothing, so a run says nothing about a GPU driver and no start marker is touched (engine/nvforever/src/odin/gpu_driver.rs)"
+source = "docs/fork-drivers.md (a Vulkan driver of the player's own, Android): with no driver selected the Android shell sets nothing, so a run says nothing about a GPU driver and no start marker is touched (engine/nvforever/src/fork/gpu_driver.rs)"
 areas = ["renderer"]
-paths = ["engine/nvforever/src/odin/gpu_driver.rs", "engine/vendor/wgpu-hal/src/vulkan/instance.rs"]
+paths = ["engine/nvforever/src/fork/gpu_driver.rs", "engine/vendor/wgpu-hal/src/vulkan/instance.rs"]
 args = ["--cell", "GSDocMitchellHouse", "--play", "--no-voice", "--no-messages"]
 run_seconds = 12
 expect = [
@@ -39105,9 +39105,9 @@ expect = [
 
 [[scenario]]
 name = "gpu-driver-line"
-source = "docs/odin-drivers.md: with a driver asked for, one startup line says which it was and what the adapter then reported, so a run on a player's own driver can be told apart from one that fell back (engine/nvforever/src/odin/gpu_driver.rs)"
+source = "docs/fork-drivers.md: with a driver asked for, one startup line says which it was and what the adapter then reported, so a run on a player's own driver can be told apart from one that fell back (engine/nvforever/src/fork/gpu_driver.rs)"
 areas = ["renderer"]
-paths = ["engine/nvforever/src/odin/gpu_driver.rs"]
+paths = ["engine/nvforever/src/fork/gpu_driver.rs"]
 # The Android shell sets this; on a PC it only exercises the line, which is why the adapter
 # it reports is the machine's own.
 env = { NVF_GPU_DRIVER = "System" }

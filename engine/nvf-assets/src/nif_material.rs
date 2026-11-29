@@ -992,7 +992,7 @@ impl NifSurfaceKey {
 }
 
 /// `NVF_NO_SOFT_PARTICLES`, the Android fork's crash test ("No soft particles",
-/// `nvforever::odin::crash_tests`). On, no material fades where it meets the surface behind
+/// `nvforever::fork::crash_tests`). On, no material fades where it meets the surface behind
 /// it: a particle has a hard edge where it passes into a wall, no `NVF_SOFT_FADE` pipeline is
 /// built, and the one read the main pass takes of the view's depth prepass is gone with it.
 /// Read once.

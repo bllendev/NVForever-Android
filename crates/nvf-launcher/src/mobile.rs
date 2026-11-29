@@ -17,7 +17,7 @@ const IMPORT_FIRST: &str = "Import a complete Fallout: New Vegas folder before s
 enum Request {
     State,
     ValidateImport { path: PathBuf },
-    /// `save`: the Android fork's Load save list picked one (crate::odin).
+    /// `save`: the Android fork's Load save list picked one (crate::fork).
     Start { resume: bool, #[serde(default)] save: Option<String> },
     Settings { edits: BTreeMap<String, String> },
     SaveSettings { edits: BTreeMap<String, String> },
@@ -28,8 +28,8 @@ enum Request {
     FetchNews,
     CheckUpdate { current: String },
     Countdown { version: String, at: i64, now: i64 },
-    /// Everything the Android fork's own launcher rows ask for (crate::odin).
-    Odin { ask: crate::odin::Ask },
+    /// Everything the Android fork's own launcher rows ask for (crate::fork).
+    Fork { ask: crate::fork::Ask },
 }
 
 #[derive(Deserialize)]
@@ -40,8 +40,8 @@ enum PluginChange { Toggle, Up, Down }
 pub fn request(home: &Path, text: &str, mut get: impl FnMut(&str) -> Result<String, String>) -> String {
     // The Android fork reads the player's game folder in place instead of importing a copy
     // of it: this makes that folder the launcher's `[Game] Path` when the launcher has none
-    // that works, and does nothing otherwise (crate::odin).
-    crate::odin::adopt(home);
+    // that works, and does nothing otherwise (crate::fork).
+    crate::fork::adopt(home);
     let home = EngineHome::new(home);
     let result = serde_json::from_str::<Request>(text).map_err(|e| e.to_string())
         .and_then(|r| handle(&home, r, &mut get));
@@ -74,10 +74,10 @@ fn handle(home: &EngineHome, req: Request, get: &mut impl FnMut(&str) -> Result<
                 "continue": cont,
                 "savePreview": preview,
                 "newsEnabled": news_enabled(),
-                "inPlaceNote": crate::odin::last_note(),
-                "inPlaceChecking": crate::odin::checking(),
-                "lastRunNote": crate::odin::last_run_note(&home.root),
-                "leftOutNote": crate::odin::left_out_note(&home.root),
+                "inPlaceNote": crate::fork::last_note(),
+                "inPlaceChecking": crate::fork::checking(),
+                "lastRunNote": crate::fork::last_run_note(&home.root),
+                "leftOutNote": crate::fork::left_out_note(&home.root),
             }))
         }
         Request::ValidateImport { path } => {
@@ -97,10 +97,10 @@ fn handle(home: &EngineHome, req: Request, get: &mut impl FnMut(&str) -> Result<
                 return Err(IMPORT_FIRST.into());
             }
             // A load order whose masters are not all loaded dies in the load, so the fork
-            // refuses the start and says which plugin wants what (crate::odin::masters).
-            crate::odin::masters::refuse_start(&home.root)?;
-            // The fork's Load save list starts on a save it names (crate::odin).
-            let start = if let Some(path) = crate::odin::chosen_save(&home.root, save.as_deref())? {
+            // refuses the start and says which plugin wants what (crate::fork::masters).
+            crate::fork::masters::refuse_start(&home.root)?;
+            // The fork's Load save list starts on a save it names (crate::fork).
+            let start = if let Some(path) = crate::fork::chosen_save(&home.root, save.as_deref())? {
                 launch::Start::Load(path)
             } else if resume {
                 let (path, _) = newest_save(home).ok_or("No NVForever save is available to continue.")?;
@@ -187,14 +187,14 @@ fn handle(home: &EngineHome, req: Request, get: &mut impl FnMut(&str) -> Result<
             Ok(json!({"posts": posts, "source": source, "next": next.and_then(|n| n.at.map(|at| json!({"version": n.version, "at": at})))}))
         }
         Request::CheckUpdate { current } => check_update(&current, get),
-        Request::Odin { ask } => crate::odin::handle(&home.root, ask, get),
+        Request::Fork { ask } => crate::fork::handle(&home.root, ask, get),
         Request::Countdown { version, at, now } => Ok(json!(if at > now {
             format!("{version} · {}", news::countdown_text(at.saturating_sub(now)))
         } else { String::new() })),
     }
 }
 
-const REPO_DOWNLOADS: &str = crate::odin::DOWNLOADS;
+const REPO_DOWNLOADS: &str = crate::fork::DOWNLOADS;
 const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 
 fn safe_component(s: &str) -> bool {
@@ -269,8 +269,8 @@ fn select_android_apk<'a>(assets: &'a [news::Asset], tag: &str) -> Option<&'a ne
             && !lower.contains("x86")
             && !lower.contains("armeabi")
             && repo_asset_url(&a.browser_download_url, tag, &a.name)
-            // The fork publishes the app to play and a `-debug` one beside it (crate::odin).
-            && crate::odin::apk_for_this_app(&lower)
+            // The fork publishes the app to play and a `-debug` one beside it (crate::fork).
+            && crate::fork::apk_for_this_app(&lower)
     }).collect();
     let is_arm64 = |name: &str| {
         let lower = name.to_ascii_lowercase();

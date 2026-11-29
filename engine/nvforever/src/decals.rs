@@ -305,9 +305,9 @@ fn place(
     (streamer, cells): (Option<Res<Streamer>>, Query<&Transform, With<CellEntity>>),
     shapes: Query<DrawnShape>,
 ) {
-    // The fork's crash test (`odin::crash_tests`, "No decals"): no decal is placed, so none
+    // The fork's crash test (`fork::crash_tests`, "No decals"): no decal is placed, so none
     // is drawn. The shots and their impacts are unchanged.
-    if crate::odin::crash_tests::no_decals() {
+    if crate::fork::crash_tests::no_decals() {
         landed.clear();
         return;
     }
@@ -500,7 +500,7 @@ fn place(
             .id();
         // The fork's crash test (gpu_recorder/transparent_chunks.rs): what the chunk report
         // calls it. The name is built only while that switch is on.
-        crate::odin::gpu_recorder::transparent_chunks::tag(&mut commands, entity, || format!("decal {}", impact.edid.as_deref().unwrap_or("?")));
+        crate::fork::gpu_recorder::transparent_chunks::tag(&mut commands, entity, || format!("decal {}", impact.edid.as_deref().unwrap_or("?")));
         if hit.splatter && st.splatters_placed == 0 {
             info!(
                 "decals: {} splatters blood ({}) on the world behind a shot actor at ({:.0}, {:.0}, {:.0}), facing ({:.2}, {:.2}, {:.2}): side {side:.0}",
