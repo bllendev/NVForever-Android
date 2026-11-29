@@ -136,7 +136,7 @@ conflicts on.
 | `engine/nvforever/src/pipboy_controls.rs` | 1 block | the tab knob follows the glance's page |
 | `engine/nvf-play/src/lib.rs` | 2 blocks | the `wrist_*` and `quick_loot_dpad` modules, and the three glance plugins |
 | `engine/nvf-play/src/bindings.rs` | 4 blocks | `Control::GlancePipBoy` and its label, one row in `GAME_CONTROLS` (whose length is in its own type, so the count changes with it), `held` and `bound` for the glance, `pressed_with_pad` for the list's D-pad |
-| `engine/nvf-play/src/flashlight.rs` | 2 blocks, + 40 test lines | `MenuKeyHold` hands a hold past the glance's moment to the glance |
+| `engine/nvf-play/src/flashlight.rs` | 3 blocks, + 40 test lines | `MenuKeyHold` hands a hold past the glance's moment to the glance; the fork's parameter is `menu_key`'s eighth, so it carries the allow for it |
 | `engine/nvf-play/src/hud.rs` | 3 blocks, + 7 test lines | the `Meter` markers the glance's HUD row hides by, `HudHidden::quick_loot` and `hides_quick_loot` |
 | `engine/nvf-play/src/quick_loot.rs` | 1 field, 6 lines, + 200 test lines | `owns_vertical_dpad`, the calls into `quick_loot_dpad`, and `hides_quick_loot` in `follow` and `draw` |
 | `engine/nvf-play/src/weapon_wheel.rs` | 2, + 64 test lines | one term in upstream's `Extras` type alias and its destructure, and `quick_loot_dpad::binds` round the hotkeys' presses |
