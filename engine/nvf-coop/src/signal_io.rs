@@ -7,7 +7,9 @@
 //!
 //! HTTPS and WSS go through the system's TLS (`ureq` and `tungstenite` with native-tls, the
 //! same as player reports: Windows' SChannel, the system's certificates). An `http://`
-//! service (a stand-in on this PC) is plain HTTP and WS.
+//! service (a stand-in on this PC) is plain HTTP and WS. An Android build links no TLS at
+//! all (Cargo.toml), so there a plain-HTTP service is all this reaches and anything else is
+//! refused with [`NO_TLS`] before a request is made.
 
 use std::io::ErrorKind;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
@@ -31,6 +33,19 @@ const READ_WAIT: Duration = Duration::from_millis(30);
 /// timeout) and kept open by a ping every 20 s [observed 2026-11-25]: a host between guests,
 /// or a guest waiting for the host to let it in (up to 130 s), would lose it otherwise.
 const KEEPALIVE: Duration = Duration::from_secs(20);
+
+/// Whether this build speaks TLS: every target but Android, which links none (Cargo.toml).
+const TLS: bool = cfg!(not(target_os = "android"));
+
+/// What the player is told when the service wants TLS this build has not.
+pub const NO_TLS: &str = "Online co-op is not available in this build of NVForever: host or join over the local network instead.";
+
+/// [`NO_TLS`] when `service` wants TLS this build has not. Asked before every request,
+/// because ureq panics rather than fails on an `https://` URL with no TLS compiled in
+/// [observed: ureq 3.5, `WarnOnMissingTlsProvider`].
+fn without_tls(service: &str) -> Option<String> {
+    (!TLS && !service.starts_with("http://")).then(|| NO_TLS.to_string())
+}
 
 /// The service to use: [`SERVICE_ENV`], else the default; None when turned off.
 pub fn service() -> Option<String> {
@@ -132,8 +147,12 @@ impl Drop for SignalIo {
 }
 
 fn agent() -> ureq::Agent {
-    let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
-    ureq::Agent::config_builder().tls_config(tls).timeout_global(Some(HTTP_TIMEOUT)).http_status_as_error(false).user_agent(concat!("NVForever/", env!("CARGO_PKG_VERSION"))).build().into()
+    let agent = ureq::Agent::config_builder();
+    // Where this build links no TLS, ureq has no `tls` module to configure at all, and the
+    // service this agent is asked for is a plain-HTTP one (`without_tls`).
+    #[cfg(not(target_os = "android"))]
+    let agent = agent.tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build());
+    agent.timeout_global(Some(HTTP_TIMEOUT)).http_status_as_error(false).user_agent(concat!("NVForever/", env!("CARGO_PKG_VERSION"))).build().into()
 }
 
 /// The body of an answer, as `T`, or what to tell the player.
@@ -208,6 +227,9 @@ fn socket_refusal(e: &tungstenite::Error) -> String {
 /// The public lobbies (`GET /v1/browse`, the lobby browser), blocking: call it from a
 /// thread of its own.
 pub fn browse(service: &str, query: &nvf_signal::wire::BrowseQuery) -> Result<nvf_signal::wire::BrowseAnswer, String> {
+    if let Some(why) = without_tls(service) {
+        return Err(why);
+    }
     let agent = agent();
     let url = format!("{service}/v1/browse{}", query.to_query());
     answer(tries(|| agent.get(url.as_str()).call()), "The matchmaking service has no lobby browser: update the service.")
@@ -215,6 +237,9 @@ pub fn browse(service: &str, query: &nvf_signal::wire::BrowseQuery) -> Result<nv
 
 /// Report a public lobby (`POST /v1/lobbies/{code}/report`), blocking.
 pub fn report(service: &str, code: &str) -> Result<(), String> {
+    if let Some(why) = without_tls(service) {
+        return Err(why);
+    }
     let agent = agent();
     let url = format!("{service}/v1/lobbies/{}/report", code.replace('-', ""));
     answer::<serde_json::Value>(tries(|| agent.post(url.as_str()).header("content-type", "application/json").send("{}")), "That lobby has closed.").map(|_| ())
@@ -235,6 +260,9 @@ fn run(service: &str, start: Start, out: &Sender<FromIo>, cmds: &Receiver<ToIo>)
     let fail = |why: String| {
         let _ = out.send(FromIo::Failed(why));
     };
+    if let Some(why) = without_tls(service) {
+        return fail(why);
+    }
     let agent = agent();
     let code = match start {
         Start::Create(body) => {
@@ -396,6 +424,7 @@ fn connect(url: &str) -> tungstenite::Result<WebSocket<MaybeTlsStream<TcpStream>
 fn set_read_wait(ws: &WebSocket<MaybeTlsStream<TcpStream>>) {
     let tcp: Option<&TcpStream> = match ws.get_ref() {
         MaybeTlsStream::Plain(s) => Some(s),
+        #[cfg(not(target_os = "android"))]
         MaybeTlsStream::NativeTls(s) => Some(s.get_ref()),
         _ => None,
     };
@@ -546,6 +575,15 @@ mod tests {
             }
             println!("attempt {i} ({}): {}", made.code, ok.join(" | "));
         }
+    }
+
+    /// A service that wants TLS this build has not is refused before any request is made; a
+    /// plain-HTTP one is reached whatever the build links.
+    #[test]
+    fn a_service_wanting_tls_is_refused_without_it() {
+        assert_eq!(without_tls("http://127.0.0.1:8787"), None);
+        assert_eq!(without_tls("https://coop.nv-forever.com").is_some(), !TLS);
+        assert_eq!(without_tls(nvf_signal::DEFAULT_SERVICE).is_some(), !TLS);
     }
 
     #[test]
