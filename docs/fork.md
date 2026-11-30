@@ -46,7 +46,7 @@ Everything, including every part the fork used to have of its own:
 | 16 KB ELF load alignment | `tools/android/verify_apk.py` | upstream's check accepts 4 KB, which does not load on a 16 KB-page device (Android 15) |
 | the updater pointed at this repository | `crates/nvf-launcher/src/fork.rs` | upstream's fails closed on a different package name and signer, which is exactly what this fork is |
 | the rebase workflows | `.github/workflows/upstream-{sync,promote}.yml` | the stack is replayed, so it needs replaying every day and promoting by hand |
-| the live glance at the Pip-Boy | `engine/nvf-play/src/wrist_{arm,hud,live,local,page}.rs`, `engine/nvforever/src/wrist_screen.rs` (its `framing` module holds the arms view, the drop and the side) | the owner's live wrist map: the device raised on the arm with the game still running, which is what he plays with on the Odin |
+| the live glance at the Pip-Boy | `engine/nvf-play/src/wrist_{arm,hud,live,local,page}.rs`, `engine/nvforever/src/wrist_screen.rs` (its `framing` module holds the arms view, the drop and the side) | the owner's live wrist map: the device raised on the arm with the game still running, which is what he plays with on the Odin. Upstream has a glance of its own since 2026-11-28; the two coexist, neither bound by default ("The two Pip-Boy glances") |
 | Quick Loot scrolled with the D-pad | `engine/nvf-play/src/quick_loot_dpad.rs` | on a controller the list could only be scrolled with the look stick |
 | Hide HUD Key: Keep Quick Loot | the `tweak-hide-hud-quick-loot` row | "just the HUD gone but Quick Loot to stay" |
 | the compact density on a handheld | `ForkCompact.java`, `ForkLauncher` (the card columns, the slim plugin rows) | upstream draws for a phone held upright: four rows fill the Odin's screen and everything else is under the fold ("the menu is too bulky and shows very little", 2026-11-27) |
@@ -107,7 +107,7 @@ what an install, a save or a signed build would break without: the application i
 asset names, the `odin/*` branches, and the gamepad mapping for the device itself in the
 vendored `gamecontrollerdb.txt`. Prose that says Odin means the device.
 
-The hooks, in full, as of this stack (rebased onto upstream `6b7015970`, 2026-11-27). "lines"
+The hooks, in full, as of this stack (rebased onto upstream `4739b3200`, 2026-11-29). "lines"
 counts production lines only: where the fork also added tests to an upstream file's own
 `mod tests`, the row says so, because those lines are ours and are never what a rebase
 conflicts on.
@@ -143,16 +143,16 @@ conflicts on.
 | `android/app/src/main/AndroidManifest.xml` | 3 | the storage permissions |
 | `tools/android/build.py` | 2 blocks | `--profile` and `--variant` |
 | `tools/android/verify_apk.py` | 2 blocks | the 16 KB alignment |
-| `engine/nvforever/src/player_body.rs` | 3 blocks, 1 use, + 53 test lines | `use crate::fork::wrist_screen::framing` and two calls on it (the arms view, the drop and the side; the numbers themselves are fork-owned since 2026-11-27); `place_lens` takes the view's own frame; `drive_body` reads `wrist_arm::WristLive` out of its last parameter tuple |
+| `engine/nvforever/src/player_body.rs` | 3 blocks, 1 use, + 53 test lines | `use crate::fork::wrist_screen::framing` and two calls on it (the arms view, the drop and the side; the numbers themselves are fork-owned since 2026-11-27); `place_lens` takes the view's own frame; `drive_body` reads `wrist_arm::WristLive` out of its last parameter tuple. Upstream's own raise is named `menus_arm` there and the fork's share of the raise `wrist_up`, so the arms' view picks between the menus' 47, upstream's glance's 70 and the fork's `framing::WRIST_FOV` in one `if` |
 | `engine/nvforever/src/view_sway.rs` | 1 fn, + 26 test lines | `faded`, the pose held rigidly while the glance is up. Kept here, not moved: eight lines of code on upstream's own `SwayPose`, tested beside upstream's sway tests with their `busy` helper |
 | `engine/nvforever/src/pipboy_controls.rs` | 1 block | the tab knob follows the glance's page |
 | `engine/nvf-play/src/lib.rs` | 2 blocks | the `wrist_*` and `quick_loot_dpad` modules, and the three glance plugins |
-| `engine/nvf-play/src/bindings.rs` | 4 blocks | `Control::GlancePipBoy` and its label, one row in `GAME_CONTROLS` (whose length is in its own type, so the count changes with it), `held` and `bound` for the glance, `pressed_with_pad` for the list's D-pad |
-| `engine/nvf-play/src/flashlight.rs` | 3 blocks, + 40 test lines | `MenuKeyHold` hands a hold past the glance's moment to the glance; the fork's parameter is `menu_key`'s eighth, so it carries the allow for it |
+| `engine/nvf-play/src/bindings.rs` | 4 blocks | `Control::GlancePipBoy` and its label, one row in `GAME_CONTROLS` (whose length is in its own type, so the count changes with it), `held` and `bound` for the glance, `pressed_with_pad` for the list's D-pad. Upstream's own `Control::PipBoyGlance` is a different control; both are unbound until the player binds one, so nothing is bound twice |
+| `engine/nvf-play/src/flashlight.rs` | 1 fn, 3 lines | `MenuKeyHold::seconds`, the hold the glance measures its own moment off; in `menu_key` the fork's `wrist` parameter (its eighth, so it carries the allow for it), one call to `wrist_arm::owns_menu_hold`, and that answer as a term of `light_on_hold` and as an arm of the match. `MenuKeyHold::step_with` is upstream's, untouched: the whole rule of which key's hold is the glance's is in `wrist_arm`, tested there |
 | `engine/nvf-play/src/hud.rs` | 3 blocks, + 7 test lines | the `Meter` markers the glance's HUD row hides by, `HudHidden::quick_loot` and `hides_quick_loot` |
 | `engine/nvf-play/src/quick_loot.rs` | 1 field, 6 lines, + 200 test lines | `owns_vertical_dpad`, the calls into `quick_loot_dpad`, and `hides_quick_loot` in `follow` and `draw` |
 | `engine/nvf-play/src/weapon_wheel.rs` | 2, + 64 test lines | one term in upstream's `Extras` type alias and its destructure, and `quick_loot_dpad::binds` round the hotkeys' presses |
-| `engine/nvf-play/src/pipboy/data{,/model,/outline}.rs` | 4 blocks | `outline::cast` shared with `wrist_local`, `MapPicture` for `WorldMap`, two visibility widenings |
+| `engine/nvf-play/src/pipboy/data{,/model,/outline}.rs` | 4 blocks | `outline::cast` and `outline::LandCache`, the one ray-casting producer: `data.rs`'s own `cast_outline` is four lines that call it, so the Local Map page, upstream's glance's `live_map` and the fork's `wrist_local` all cast through the same code. `MapPicture` for `WorldMap`, two visibility widenings |
 | `engine/nvf-play/src/reticle.rs` | 1 | the crosshair goes while the glance is up |
 | `engine/nvf-play/src/interface.rs` | 1 | `own_texture` is public, for the glance's map picture |
 | `engine/nvf-play/src/script_switches.rs` | 1 | `fork::ui_colour::tell`: the colours the engine draws, told to the game every frame |
@@ -169,10 +169,12 @@ of those grows, move its body into a fork-owned file and leave the hook.
 
 ## Conflict hotspots
 
-Ranked by what actually conflicts, from the rebases run so far. The 2026-11-27 rebase of this
-stack across 612 upstream commits (upstream `43a17d451` to `6b7015970`, which carried a mod
-manager, named mod profiles, a Co-op page and report deletion) hit **five** conflicts, all of
-them in the top class below, and none in `android/`:
+Ranked by what actually conflicts, from the rebases run so far. The 2026-11-29 rebase of this
+stack across 420 upstream commits (upstream `6b7015970` to `4739b3200`, which carried upstream's
+own Pip-Boy glance, the load handover's cover, SGSR 2, a mesh sync plugin and the faulting
+module in a native crash line) hit **thirteen** conflicts in ten files, none in `android/`.
+The 2026-11-27 rebase before it, across 612 commits (`43a17d451` to `6b7015970`, a mod manager,
+named mod profiles, a Co-op page and report deletion), hit five, all in the top class below:
 
 1. **A one-line list or a counted array an upstream file keeps in one place.** This is the
    whole class that conflicted, and it will keep conflicting, because both sides add to the
@@ -185,38 +187,85 @@ them in the top class below, and none in `android/`:
      sides append to because a Bevy system takes at most 16 parameters;
    - `engine/nvf-play/src/bindings.rs`, `GAME_CONTROLS`, whose length is written into its type:
      resolving the doc comment in upstream's favour and keeping upstream's count is the trap,
-     and it fails to compile rather than silently, so take upstream's prose and add 1.
+     and it fails to compile rather than silently, so take upstream's prose and add 1;
+   - `engine/nvforever/src/player_body.rs`, `drive_body`'s destructure, where the fork's `wrist`
+     is a term of the last tuple and upstream makes triples of its own in the earlier ones;
+   - `crates/nvf-settings-layout/src/lib.rs`, the `SECTIONS` list of bind rows;
+   - `tools/smoke/scenarios.toml` and `engine/vendor/README.md`, which both sides append to at
+     the end. Keep upstream's additions, then the fork's after them.
    Resolve each by taking upstream's line and adding the fork's term to the end of it.
 2. **A doc comment that lists every row or feature.** `engine/nvf-play/src/settings_layout.rs`
    `KNOWN`'s comment and `bindings.rs`'s `GAME_CONTROLS` comment. Keep upstream's sentence and
    append the fork's clause; never drop upstream's additions to it.
-3. `engine/nvforever/src/crash.rs`. The allocator block is upstream's code with the backing
+3. **A system upstream has since built for itself, beside the fork's.** The 2026-11-29
+   rebase's whole second class, and the one to watch: upstream wrote its own Pip-Boy glance
+   (`engine/nvf-play/src/pipboy/glance.rs`, `Control::PipBoyGlance`, `player_body`'s
+   `GLANCE_FOV` and `glance_ease`, `bindings::ControlHold`) and its own `cast_outline` with
+   `live_*` outline fields in `pipboy/data.rs`, all of which the fork's live glance already
+   had in a shape of its own. Where upstream's does the same job, make upstream's call the
+   shared one rather than keep a second copy (`cast_outline` is four lines over
+   `outline::cast` now); where it is a parallel feature, both keep their own name and the
+   fork's stands down while upstream's holds the arm ("The two Pip-Boy glances" below).
+   Never resolve such a conflict by dropping upstream's version.
+4. `engine/nvforever/src/crash.rs`. The allocator block is upstream's code with the backing
    allocator swapped; if upstream rewrites `SaysWhenEmpty`, keep upstream's version and put
    `BACKEND` and the `dump_once` line back into it. It did not conflict this time.
-4. `android/app/build.gradle` and `android/gradle.properties`. Upstream edits these whenever
+5. `android/app/build.gradle` and `android/gradle.properties`. Upstream edits these whenever
    the port's SDK, assets or version scheme change, and the fork rewrites the version
    derivation. Resolve in upstream's favour and re-add the application id property, the debug
    suffix and the `-odin.<n>` revision. Quiet since 2026-11-25.
-5. `android/.../MobileLauncher.java` and `LauncherActivity.java`. The fork's largest hook by
+6. `android/.../MobileLauncher.java` and `LauncherActivity.java`. The fork's largest hook by
    word count, and so far the luckiest: upstream's 2026-11 launcher work was all in the
    **desktop** launcher (`crates/nvf-launcher/src/{app,fomod,modlist}.rs`, 8,200 lines) and
    touched neither Java file nor `mobile.rs`. When it does touch them, the hook to re-place is
    one call per page in `render()`, the two render hooks, the three key and motion overrides
    and the widened visibility of upstream's builders and palette; everything behind them is in
    `ForkLauncher`.
-6. `crates/nvf-launcher/src/mobile.rs` and `news.rs`. One line each; expect to re-place rather
+7. `crates/nvf-launcher/src/mobile.rs` and `news.rs`. One line each; expect to re-place rather
    than re-apply.
-7. `tools/android/{build.py,verify_apk.py}`. Upstream's own tooling. The alignment constant and
+8. `tools/android/{build.py,verify_apk.py}`. Upstream's own tooling. The alignment constant and
    the two build options are worth offering upstream (see below), which would remove them from
    this list.
-8. `engine/Cargo.lock`. Never merge it: take upstream's and build once, which adds `mimalloc`
+9. `engine/Cargo.lock`. Never merge it: take upstream's and build once, which adds `mimalloc`
    back.
-9. `engine/nvforever/src/android.rs`. One line, rarely touched.
+10. `engine/nvforever/src/android.rs`. One line, rarely touched.
 
 What does **not** conflict, and is worth keeping that way: every one of the fork's own files,
 the vendored `bevy_render` patches (upstream vendors the same tree and edits other parts of
 it), and the fork's tests inside upstream files' `mod tests`, which sit at the end of the file
 where upstream adds tests of its own without meeting them.
+
+## The two Pip-Boy glances
+
+Since upstream `583c3996c` (2026-11-28) upstream has a Pip-Boy glance of its own
+(`engine/nvf-play/src/pipboy/glance.rs`, 973 lines): the Pip-Boy Glance control raises the
+same arm with the game running, and its screen shows a live local map and the inventory's
+categories as a wrist inventory. The fork's live glance (`wrist_arm` and the rest) is the
+same idea built first, with the parts the owner's Odin play asked for that upstream's has
+not: the worldspace map picture as well as a cast outline, STATUS and QUESTS pages, the HUD
+moved onto the screen, the Menu Mode hold as a key when nothing else is bound, and the
+Glance position, zoom, rotate and style rows. Upstream's has the wrist inventory, which the
+fork's has not.
+
+They coexist and neither is the other's fallback:
+
+- **Nothing is bound twice.** `Control::PipBoyGlance` (upstream's) and
+  `Control::GlancePipBoy` (the fork's) are separate controls, both `0xFFFFFFFF` in
+  `GAME_CONTROLS`, so out of the box neither has a key or a button. Both features are off
+  until their own setting is on: upstream's NVF Features row Pip-Boy Glance, the fork's
+  Gameplay, Pip-Boy row `wrist-map`.
+- **One arm at a time.** `wrist_arm::decide` counts upstream's `Glance::shown()` with the
+  menus, so the fork's glance never asks for an arm upstream's glance is holding, and
+  `player_body` gives upstream's raise (`menus_arm`) the arm whenever it has one.
+- **One producer.** The rays both local maps are drawn from are cast by
+  `pipboy::data::outline::cast`.
+
+The owner's call, when he wants it: **keep both for now, merge later.** Upstream's wrist
+inventory is worth having and is not something the fork should copy; the fork's framing, its
+extra pages and its HUD are what the Odin is played with. The merge to aim at is the fork's
+pages and framing as rows on upstream's glance, which would leave the fork one setting group
+and no second raise; that is a change to upstream's own feature, so it needs an issue and
+the owner's word first (see "What could be offered upstream").
 
 ## Identity, saves and the game folder
 
@@ -386,3 +435,6 @@ pull request with the whole clean-room checklist ticked (its `CLAUDE.md` and
    Adreno argument the owner's device is the only evidence for.
 8. Later, from phase 4: Quick Loot D-pad scrolling, gamepad navigation in the launcher,
    launcher string resources.
+9. **The live glance's pages, framing and HUD as rows on upstream's own Pip-Boy glance**
+   ("The two Pip-Boy glances"). The biggest argument of the lot, because it changes a feature
+   upstream has just shipped, and the one that would take the most code off this stack.
